@@ -1,7 +1,8 @@
 @import 'tailwindcss';
 
 /*
- * BIT HUB design tokens. Ink (stone) for text and surfaces, one warm accent (amber) for actions.
+ * BIT HUB design tokens: BIT HUB green rgb(52, 123, 35) on white. Ink (stone) for text and
+ * borders, one accent (green) for actions and highlights.
  * Role colours are used only by <RoleBadge/>, so a role reads the same everywhere.
  */
 @theme {
@@ -16,16 +17,17 @@
   --color-ink-700: #44403c;
   --color-ink-900: #1c1917;
 
-  --color-accent-50: #fffbeb;
-  --color-accent-100: #fef3c7;
-  --color-accent-500: #f59e0b;
-  --color-accent-600: #d97706;
-  --color-accent-700: #b45309;
+  /* Brand green: accent-600 is rgb(52, 123, 35). White text on it has 5.2:1 contrast (WCAG AA). */
+  --color-accent-50: #f0f7ed;
+  --color-accent-100: #dcefd5;
+  --color-accent-500: #3f9129;
+  --color-accent-600: #347b23;
+  --color-accent-700: #2b661d;
 }
 
 @layer base {
   html {
-    @apply bg-ink-50 text-ink-900 antialiased;
+    @apply bg-white text-ink-900 antialiased;
   }
   /* Visible keyboard focus everywhere, never on mouse click. */
   :focus-visible {

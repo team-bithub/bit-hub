@@ -64,7 +64,7 @@ function StepIndicator({ current }: { current: Step }) {
             aria-current={i === index ? 'step' : undefined}
             className={cx(
               'flex size-6 shrink-0 items-center justify-center rounded-full',
-              i < index && 'bg-ink-900 text-white',
+              i < index && 'bg-accent-700 text-white',
               i === index && 'bg-accent-500 text-ink-900',
               i > index && 'bg-ink-100 text-ink-500',
             )}

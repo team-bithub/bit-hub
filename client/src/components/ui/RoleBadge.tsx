@@ -3,11 +3,12 @@ import type { Role } from '@bithub/shared';
 import { cx } from '../../lib/cx';
 
 // The one place role colours live, so a role badge reads the same on every page.
+// No role uses green, so a badge never looks like the brand colour or a success message.
 const ROLE_STYLE: Record<Role, { label: string; className: string; Icon: typeof UserRound }> = {
   student: { label: 'Student', className: 'bg-sky-50 text-sky-800 ring-sky-200', Icon: UserRound },
   teacher: {
     label: 'Teacher',
-    className: 'bg-emerald-50 text-emerald-800 ring-emerald-200',
+    className: 'bg-amber-50 text-amber-800 ring-amber-200',
     Icon: BookOpen,
   },
   alumni: {

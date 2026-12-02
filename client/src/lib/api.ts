@@ -36,10 +36,15 @@ export class ApiRequestError extends Error {
 }
 
 /**
- * Shared Axios instance for the BIT HUB API. Requests go to /api (proxied to the server in
- * development) with the signed-in user's token attached.
+ * Where the API lives. In development it is unset, so requests go to /api and Vite proxies them
+ * to the server on :4000. In production (client on Vercel, server on Render) set VITE_API_URL to
+ * the server's /api URL, e.g. https://bit-hub-api.onrender.com/api, and set the server's
+ * CLIENT_ORIGIN to the client's URL so CORS allows it.
  */
-export const api = axios.create({ baseURL: '/api' });
+export const API_BASE_URL = (import.meta.env.VITE_API_URL || '/api').replace(/\/+$/, '');
+
+/** Shared Axios instance for the BIT HUB API, with the signed-in user's token attached. */
+export const api = axios.create({ baseURL: API_BASE_URL });
 
 api.interceptors.request.use((config) => {
   const token = tokenStore.get();
