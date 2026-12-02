@@ -1,6 +1,7 @@
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { User } from '../src/models/User.js';
+import { recordOffence } from '../src/services/moderation.js';
 import { createUser, makeApp, PNG, register, studentForm, useTestDb } from './helpers.js';
 
 useTestDb();
@@ -162,5 +163,32 @@ describe('admin routes', () => {
     expect(
       (await request(app).get('/api/admin/users/not-an-id/pii').set('Authorization', auth)).status,
     ).toBe(404);
+  });
+
+  it('lists warnings newest first with only the author public identity', async () => {
+    const app = makeApp();
+    const { auth } = await createUser('admin');
+    const { user } = await createUser('student');
+    await recordOffence(user._id, 'first bad post', new Date('2026-12-01T10:00:00Z'));
+    await recordOffence(user._id, 'second bad post', new Date('2026-12-01T11:00:00Z'));
+
+    const res = await request(app).get('/api/admin/warnings').set('Authorization', auth);
+    expect(res.status).toBe(200);
+    expect(res.body.items.map((w: { postSnippet: string }) => w.postSnippet)).toEqual([
+      'second bad post',
+      'first bad post',
+    ]);
+    expect(res.body.items[0]).toMatchObject({
+      userId: user.id,
+      user: { id: user.id, displayName: user.displayName, role: 'student' },
+      action: 'restrict',
+      strikesAfter: 2,
+    });
+    expect(Object.keys(res.body.items[0].user).sort()).toEqual(['displayName', 'id', 'role']);
+
+    const one = await request(app)
+      .get(`/api/admin/warnings?userId=${user.id}&limit=1`)
+      .set('Authorization', auth);
+    expect(one.body.items).toHaveLength(1);
   });
 });
