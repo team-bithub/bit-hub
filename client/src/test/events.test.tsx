@@ -131,6 +131,53 @@ describe('EventsPage', () => {
     ).toBeDisabled();
   });
 
+  it('opens and closes registration on its own while the page stays open', async () => {
+    const soon: EventView = {
+      ...upcoming,
+      id: 'e4',
+      title: 'Opens in a moment',
+      startDate: iso(1500),
+      endDate: iso(DAY),
+    };
+    const ending: EventView = {
+      ...open,
+      id: 'e5',
+      title: 'Closes in a moment',
+      endDate: iso(1500),
+    };
+    renderPage(me(), [ending, soon]);
+    await screen.findByText('Opens in a moment');
+    expect(within(section('Coming up')).getByText('Opens in a moment')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Register for Closes in a moment' })).toBeEnabled();
+
+    // No reload: the page notices both boundaries pass.
+    expect(
+      await screen.findByRole(
+        'button',
+        { name: 'Register for Opens in a moment' },
+        { timeout: 4000 },
+      ),
+    ).toBeInTheDocument();
+    expect(within(section('Registration open')).getByText('Opens in a moment')).toBeInTheDocument();
+    expect(within(section('Past')).getByText('Closes in a moment')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Register for Closes in a moment' })).toBeNull();
+  });
+
+  it('moves an event to Past when the server says registration has closed', async () => {
+    renderPage();
+    post.mockImplementation(async () => {
+      throw new ApiRequestError(409, 'REGISTRATION_CLOSED', 'Registration has closed', {
+        status: 'closed',
+      });
+    });
+    await userEvent
+      .setup()
+      .click(await screen.findByRole('button', { name: 'Register for Hackathon 2026' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Registration has closed');
+    expect(within(section('Past')).getByText('Hackathon 2026')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Register for Hackathon 2026' })).toBeNull();
+  });
+
   it('says when nothing is open', async () => {
     renderPage(me(), [closed]);
     expect(await screen.findByText('No events are taking registrations now.')).toBeInTheDocument();

@@ -3,6 +3,7 @@ import { isValidObjectId, Types } from 'mongoose';
 import { z } from 'zod';
 import {
   createEventSchema,
+  eventStatusAt,
   type CreateEventInput,
   type EventStatus,
   type EventView,
@@ -31,9 +32,7 @@ export function eventStatus(
   e: Pick<EventRow, 'startDate' | 'endDate'>,
   now = Date.now(),
 ): EventStatus {
-  if (now < e.startDate.getTime()) return 'upcoming';
-  if (now > e.endDate.getTime()) return 'closed';
-  return 'open';
+  return eventStatusAt(e.startDate, e.endDate, now);
 }
 
 export async function findEvent(id: unknown): Promise<EventRow> {
