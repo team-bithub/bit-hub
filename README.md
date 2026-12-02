@@ -35,10 +35,6 @@ Data is lost when the server stops, and the demo accounts are recreated on every
 
 `shared/` is compiled to `shared/dist`; the root scripts rebuild it first. After changing `shared/src`, run `npm run build -w shared` (or any root script).
 
-## Postman
-
-`docs/postman/BIT-HUB.postman_collection.json` has every endpoint. Import it, start `npm run dev:server`, and **Run collection**: it signs in as the demo admin and student, saves tokens and ids into collection variables, and checks every status code. The *Not in a collection run* folder holds sign-up (pick an ID card file), reject, role change and the profanity example. To change it, edit `docs/postman/build.mjs` and run `node docs/postman/build.mjs --run`, which also checks every request against the local API.
-
 ## Client structure
 
 | Path | What |
@@ -59,6 +55,10 @@ Data is lost when the server stops, and the demo accounts are recreated on every
 | `client/src/test/` | Vitest + Testing Library (`npm run test -w client`) |
 
 Colours come from the `ink` (text/surfaces) and `accent` (actions) tokens in `client/src/index.css`; role colours live only in `RoleBadge`.
+
+## Postman
+
+`docs/postman/BIT-HUB.postman_collection.json` has every endpoint. Import it, start `npm run dev:server`, and **Run collection**: it signs in as the demo admin and student, saves tokens and ids into collection variables, and checks every status code. The *Not in a collection run* folder holds sign-up (pick an ID card file), reject, role change and the profanity example. To change it, edit `docs/postman/build.mjs` and run `node docs/postman/build.mjs --run`, which also checks every request against the local API.
 
 ## Part A API (identity, admin, safety)
 
