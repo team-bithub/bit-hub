@@ -32,6 +32,19 @@ describe('checkEmailRule', () => {
     ).not.toBeNull();
   });
 
+  it('a student USN address cannot sign up as a teacher when staff share the domain', () => {
+    const shared = {
+      studentEmailDomain: 'bit-bangalore.edu.in',
+      staffEmailDomain: 'bit-bangalore.edu.in',
+    };
+    expect(
+      checkEmailRule('teacher', 'deeksha.c@bit-bangalore.edu.in', undefined, shared),
+    ).toBeNull();
+    for (const usnEmail of ['1bi24is029@bit-bangalore.edu.in', '1BI18CS100@BIT-BANGALORE.EDU.IN']) {
+      expect(checkEmailRule('teacher', usnEmail, undefined, shared), usnEmail).toMatch(/USN/);
+    }
+  });
+
   it('alumni have no e-mail rule', () => {
     expect(checkEmailRule('alumni', 'someone@gmail.com', '1BI18IS001', cfg)).toBeNull();
   });
