@@ -71,6 +71,8 @@ All responses expose only `displayName` + `role`; real name, USN, phone and ID c
 
 ## Work split (vertical slices)
 
+> **Update (2 Dec 2026): who does what.** Arnav now builds both parts. Atul reviews every PR, fixes any bugs or changes it needs himself, and merges it. The Part A / Part B slices below still describe how the code is organised, but no longer who writes it.
+
 ### Interface between the parts
 - **Moderation**: Part A exposes `recordOffence(userId, snippet)`, which logs the Warning, updates strikes and timeouts, and returns the action to take (`block`, `timeout`, `restrict`). Part B's controllers call it and act on their own models; Part A never touches Thread or Answer.
 - **Auth/guards**: Part A ships real `verifyJwt` and `requireRole` by day 2-3. Until then Part B may use a stub that reads a fake user from a header, guarded by `NODE_ENV !== 'production'` so it can never be deployed.
