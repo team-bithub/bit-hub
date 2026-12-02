@@ -6,6 +6,8 @@ import { AdminLayout } from './pages/admin/AdminLayout';
 import { ApprovalsTab } from './pages/admin/ApprovalsTab';
 import { RestrictionsTab } from './pages/admin/RestrictionsTab';
 import { UsersTab } from './pages/admin/UsersTab';
+import { BoardsPage } from './pages/boards/BoardsPage';
+import { ThreadPage } from './pages/boards/ThreadPage';
 import { LoginPage } from './pages/LoginPage';
 import { Placeholder } from './pages/Placeholder';
 import { RegisterPage } from './pages/RegisterPage';
@@ -32,7 +34,8 @@ const router = createBrowserRouter([
     ),
     children: [
       { path: '/', element: <Navigate to="/boards" replace /> },
-      { path: '/boards', element: <Placeholder title="Boards" owner="Part B" /> },
+      { path: '/boards', element: <BoardsPage /> },
+      { path: '/boards/:id', element: <ThreadPage /> },
       { path: '/events', element: <Placeholder title="Events" owner="Part B" /> },
       {
         path: '/admin',
