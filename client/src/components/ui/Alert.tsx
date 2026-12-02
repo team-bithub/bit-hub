@@ -7,7 +7,7 @@ type Tone = 'error' | 'success' | 'info';
 const TONES: Record<Tone, { className: string; Icon: typeof Info }> = {
   error: { className: 'bg-red-50 text-red-800 ring-red-200', Icon: CircleAlert },
   success: { className: 'bg-emerald-50 text-emerald-800 ring-emerald-200', Icon: CircleCheck },
-  info: { className: 'bg-accent-50 text-ink-900 ring-accent-100', Icon: Info },
+  info: { className: 'bg-ink-50 text-ink-900 ring-ink-200', Icon: Info },
 };
 
 export function Alert({
