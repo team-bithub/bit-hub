@@ -16,11 +16,21 @@ Requires Node 20+.
 
 ```bash
 npm install
-cp server/.env.example server/.env   # then fill in MONGODB_URI, JWT_SECRET, STAFF_EMAIL_DOMAIN
-npm run seed                         # test accounts: admin, student, teacher, alumni + one pending
-npm run dev:server                   # http://localhost:4000/api/health
+npm run dev:server                   # http://localhost:4000/api/health (no setup needed, see below)
 npm test                             # first run downloads a MongoDB binary (~750 MB) for the in-memory test DB
 ```
+
+**No setup needed for development.** Without a `server/.env`, the server starts an **in-memory database**, creates the demo accounts and prints them (password `Password123`):
+
+| Role | E-mail |
+|---|---|
+| Admin | `admin@bit-bangalore.edu.in` |
+| Student | `1bi24is901@bit-bangalore.edu.in` |
+| Teacher | `teacher.demo@bit-bangalore.edu.in` |
+| Alumni | `alumni.demo@example.com` |
+| Pending student | `1bi24is903@bit-bangalore.edu.in` (for the approval queue) |
+
+Data is lost when the server stops, and the demo accounts are recreated on every start. The first start downloads a MongoDB binary (~780 MB, cached afterwards; the tests use the same one). To keep data, copy `server/.env.example` to `server/.env`, set `MONGODB_URI` to an Atlas cluster and run `npm run seed` once. Production refuses to start without `MONGODB_URI`, a real `JWT_SECRET` and the Sightengine AI check.
 
 `shared/` is compiled to `shared/dist`; the root scripts rebuild it first. After changing `shared/src`, run `npm run build -w shared` (or any root script).
 

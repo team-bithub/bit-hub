@@ -7,22 +7,44 @@ const domain = z
   .toLowerCase()
   .regex(/^[a-z0-9.-]+\.[a-z]{2,}$/, { message: 'must be a bare domain like example.edu.in' });
 
+/** Used only when JWT_SECRET is unset outside production, so a fresh clone runs with no .env. */
+export const DEV_JWT_SECRET = 'dev-only-jwt-secret-never-use-in-production-000000';
+
 const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
     PORT: z.coerce.number().int().positive().default(4000),
-    MONGODB_URI: z.string().min(1),
-    JWT_SECRET: z.string().min(32, { message: 'JWT_SECRET must be at least 32 characters' }),
+    // Optional outside production: without it the server starts an in-memory database.
+    MONGODB_URI: z.string().trim().min(1).optional(),
+    JWT_SECRET: z
+      .string()
+      .min(32, { message: 'JWT_SECRET must be at least 32 characters' })
+      .default(DEV_JWT_SECRET),
     JWT_EXPIRES_IN: z.string().default('7d'),
     CLIENT_ORIGIN: z.string().default('http://localhost:5173'),
     STUDENT_EMAIL_DOMAIN: domain.default(DEFAULT_STUDENT_EMAIL_DOMAIN),
-    STAFF_EMAIL_DOMAIN: domain,
+    // BIT staff and students share a domain; the teacher rule also refuses USN addresses.
+    STAFF_EMAIL_DOMAIN: domain.default(DEFAULT_STUDENT_EMAIL_DOMAIN),
     AI_CHECK_PROVIDER: z.enum(['mock', 'sightengine']).default('mock'),
     MOCK_AI_SCORE: z.coerce.number().min(0).max(100).default(0),
     SIGHTENGINE_API_USER: z.string().optional(),
     SIGHTENGINE_API_SECRET: z.string().optional(),
   })
   .superRefine((env, ctx) => {
+    if (env.NODE_ENV === 'production' && !env.MONGODB_URI) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['MONGODB_URI'],
+        message: 'MONGODB_URI is required in production',
+      });
+    }
+    if (env.NODE_ENV === 'production' && env.JWT_SECRET === DEV_JWT_SECRET) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['JWT_SECRET'],
+        message: 'Set a real JWT_SECRET in production',
+      });
+    }
     if (env.NODE_ENV === 'production' && env.AI_CHECK_PROVIDER === 'mock') {
       ctx.addIssue({
         code: 'custom',
