@@ -1,0 +1,210 @@
+import { Router } from 'express';
+import { isValidObjectId, Types } from 'mongoose';
+import { z } from 'zod';
+import {
+  AUDIENCE_TAGS,
+  CONTENT_LIMITS,
+  createAnswerSchema,
+  createThreadSchema,
+  type AnswerView,
+  type AudienceTag,
+  type CreateAnswerInput,
+  type CreateThreadInput,
+  type Paginated,
+  type PublicUser,
+  type Role,
+  type ThreadDetail,
+  type ThreadSummary,
+  type ThreadWithAnswers,
+  type VoteValue,
+} from '@bithub/shared';
+import type { AppDeps } from '../app.js';
+import {
+  checkRestriction,
+  currentUser,
+  profanityFilter,
+  validateBody,
+  verifyJwt,
+} from '../middleware/index.js';
+import { Answer, Thread, Vote } from '../models/index.js';
+import { canAccess, visibleTags } from '../services/audience.js';
+import { HttpError, notFound } from '../utils/HttpError.js';
+
+// Only these author fields are ever loaded for posts, so PII cannot reach a response.
+const AUTHOR_FIELDS = 'displayName role';
+
+const listQuery = z.object({
+  tag: z.enum(AUDIENCE_TAGS).optional(),
+  q: z.string().trim().max(100).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+});
+
+type PopulatedAuthor = { _id: Types.ObjectId; displayName: string; role: Role } | null;
+
+interface ThreadRow {
+  _id: Types.ObjectId;
+  title: string;
+  body: string;
+  tag: AudienceTag;
+  score: number;
+  answerCount: number;
+  author: PopulatedAuthor;
+  createdAt: Date;
+}
+
+interface AnswerRow {
+  _id: Types.ObjectId;
+  body: string;
+  score: number;
+  author: PopulatedAuthor;
+  createdAt: Date;
+}
+
+function author(a: PopulatedAuthor): PublicUser {
+  return a
+    ? { id: a._id.toString(), displayName: a.displayName, role: a.role }
+    : { id: '', displayName: 'Deleted user', role: 'student' };
+}
+
+function toSummary(t: ThreadRow): ThreadSummary {
+  return {
+    id: t._id.toString(),
+    title: t.title,
+    tag: t.tag,
+    score: t.score,
+    answerCount: t.answerCount,
+    author: author(t.author),
+    createdAt: t.createdAt.toISOString(),
+  };
+}
+
+function toAnswerView(a: AnswerRow, myVote: VoteValue | 0): AnswerView {
+  return {
+    id: a._id.toString(),
+    body: a.body,
+    score: a.score,
+    author: author(a.author),
+    createdAt: a.createdAt.toISOString(),
+    myVote,
+  };
+}
+
+/** The signed-in user's own votes on the given posts, as a map of id -> +1/-1. */
+async function myVotes(userId: Types.ObjectId, ids: Types.ObjectId[]) {
+  const votes = await Vote.find({ user: userId, targetId: { $in: ids } }, 'targetId value').lean();
+  return new Map(votes.map((v) => [v.targetId.toString(), v.value as VoteValue]));
+}
+
+/** Loads a thread the user may see. Hidden threads return 404 so their existence is not revealed. */
+async function findVisibleThread(id: unknown, role: Role): Promise<ThreadRow> {
+  if (typeof id !== 'string' || !isValidObjectId(id)) throw notFound('Thread');
+  const thread = await Thread.findById(id).populate('author', AUTHOR_FIELDS).lean<ThreadRow>();
+  if (!thread || !canAccess(role, thread.tag)) throw notFound('Thread');
+  return thread;
+}
+
+/** Part B boards: /api/threads. Every route is for signed-in, verified members only. */
+export function threadsRouter({ config }: AppDeps): Router {
+  const router = Router();
+  router.use(verifyJwt(config));
+
+  // GET /api/threads?tag=&q=&page=  newest first, only tags the user's role may see.
+  router.get('/', async (req, res) => {
+    const { tag, q, page } = listQuery.parse(req.query);
+    const role = currentUser(req).role as Role;
+    if (tag && !canAccess(role, tag)) {
+      throw new HttpError(403, 'FORBIDDEN', 'You cannot view this board');
+    }
+
+    const filter: Record<string, unknown> = { tag: tag ?? { $in: visibleTags(role) } };
+    if (q) filter.$text = { $search: q };
+
+    const limit = CONTENT_LIMITS.PAGE_SIZE;
+    const [rows, total] = await Promise.all([
+      Thread.find(filter)
+        .sort({ createdAt: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .populate('author', AUTHOR_FIELDS)
+        .lean<ThreadRow[]>(),
+      Thread.countDocuments(filter),
+    ]);
+    const body: Paginated<ThreadSummary> = { items: rows.map(toSummary), total, page, limit };
+    res.json(body);
+  });
+
+  // POST /api/threads  ask a question. A profane post stops in profanityFilter and is never saved.
+  router.post(
+    '/',
+    checkRestriction,
+    validateBody(createThreadSchema),
+    profanityFilter(['title', 'body']),
+    async (req, res) => {
+      const user = currentUser(req);
+      const { title, body, tag } = req.body as CreateThreadInput;
+      if (!canAccess(user.role as Role, tag)) {
+        throw new HttpError(403, 'FORBIDDEN', 'You cannot post on this board');
+      }
+      const thread = await Thread.create({ author: user._id, title, body, tag });
+      const detail: ThreadDetail = {
+        ...toSummary({
+          ...(thread.toObject() as unknown as ThreadRow),
+          author: { _id: user._id, displayName: user.displayName, role: user.role as Role },
+        }),
+        body: thread.body,
+        myVote: 0,
+      };
+      res.status(201).json(detail);
+    },
+  );
+
+  // GET /api/threads/:id  the question and its answers, best answers first.
+  router.get('/:id', async (req, res) => {
+    const user = currentUser(req);
+    const thread = await findVisibleThread(req.params.id, user.role as Role);
+    const answers = await Answer.find({ thread: thread._id })
+      .sort({ score: -1, createdAt: 1 })
+      .populate('author', AUTHOR_FIELDS)
+      .lean<AnswerRow[]>();
+
+    const votes = await myVotes(user._id, [thread._id, ...answers.map((a) => a._id)]);
+    const body: ThreadWithAnswers = {
+      thread: {
+        ...toSummary(thread),
+        body: thread.body,
+        myVote: votes.get(thread._id.toString()) ?? 0,
+      },
+      answers: answers.map((a) => toAnswerView(a, votes.get(a._id.toString()) ?? 0)),
+    };
+    res.json(body);
+  });
+
+  // POST /api/threads/:id/answers  answer a question.
+  router.post(
+    '/:id/answers',
+    checkRestriction,
+    validateBody(createAnswerSchema),
+    profanityFilter(['body']),
+    async (req, res) => {
+      const user = currentUser(req);
+      const thread = await findVisibleThread(req.params.id, user.role as Role);
+      const { body } = req.body as CreateAnswerInput;
+
+      const answer = await Answer.create({ thread: thread._id, author: user._id, body });
+      // Recount instead of $inc, so the cached count heals itself if an earlier write failed.
+      const answerCount = await Answer.countDocuments({ thread: thread._id });
+      await Thread.updateOne({ _id: thread._id }, { $set: { answerCount } });
+
+      const view = toAnswerView(
+        {
+          ...(answer.toObject() as unknown as AnswerRow),
+          author: { _id: user._id, displayName: user.displayName, role: user.role as Role },
+        },
+        0,
+      );
+      res.status(201).json(view);
+    },
+  );
+
+  return router;
+}
