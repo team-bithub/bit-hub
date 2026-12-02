@@ -95,6 +95,7 @@ export function VoteControl({
   score: initialScore,
   myVote: initialVote,
   disabled,
+  own,
   onError,
   className,
 }: {
@@ -103,6 +104,8 @@ export function VoteControl({
   score: number;
   myVote: VoteValue | 0;
   disabled?: boolean;
+  /** The signed-in user wrote this post; the server refuses self-votes, so don't offer them. */
+  own?: boolean;
   onError?: (err: unknown) => void;
   className?: string;
 }) {
@@ -110,6 +113,8 @@ export function VoteControl({
   const [myVote, setMyVote] = useState(initialVote);
   const [busy, setBusy] = useState(false);
   const noun = targetType === 'thread' ? 'question' : 'answer';
+  const ownNote = own ? `You can't vote on your own ${noun}.` : undefined;
+  const noteId = `vote-note-${targetType}-${targetId}`;
 
   async function vote(value: VoteValue) {
     setBusy(true);
@@ -136,7 +141,9 @@ export function VoteControl({
         type="button"
         aria-label={`${value === 1 ? 'Upvote' : 'Downvote'} ${noun}`}
         aria-pressed={on}
-        disabled={disabled || busy}
+        aria-describedby={own ? noteId : undefined}
+        title={ownNote}
+        disabled={disabled || own || busy}
         onClick={() => void vote(value)}
         className={cx(
           'rounded-md p-1 transition-colors disabled:cursor-not-allowed disabled:opacity-50',
@@ -162,6 +169,11 @@ export function VoteControl({
         {score}
       </span>
       {button(-1)}
+      {own && (
+        <span id={noteId} className="sr-only">
+          {ownNote}
+        </span>
+      )}
     </div>
   );
 }

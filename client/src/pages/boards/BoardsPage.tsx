@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { ChevronLeft, ChevronRight, MessageSquare, Plus, Search, X } from 'lucide-react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import {
@@ -171,16 +171,20 @@ function ThreadRow({ thread }: { thread: ThreadSummary }) {
 /** /boards: questions from every board the user may read, filterable by board and searchable. */
 export function BoardsPage() {
   const { user } = useAuth();
+  const role = user?.role ?? 'student';
+  const boards = visibleTags(role);
   const [params, setParams] = useSearchParams();
   const tagParam = params.get('tag');
-  const tag = isTag(tagParam) ? tagParam : undefined;
+  // A board the role cannot read (e.g. a shared ?tag=teachers link) is ignored rather than
+  // sent to the server, which would answer 403.
+  const tag = isTag(tagParam) && boards.includes(tagParam) ? tagParam : undefined;
   const q = params.get('q') ?? '';
   const page = Math.max(1, Number(params.get('page')) || 1);
   const [search, setSearch] = useState(q);
   const [asking, setAsking] = useState(false);
+  // Keep the box in step with the URL when it changes from outside (Back/Forward, a link).
+  useEffect(() => setSearch(q), [q]);
 
-  const role = user?.role ?? 'student';
-  const boards = visibleTags(role);
   const canPostOn = postableTags(role);
   const blocked = usePostingBlock(user);
 
