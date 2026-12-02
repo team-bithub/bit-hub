@@ -35,7 +35,7 @@ Build a web platform where **only verified members of BIT** (students, teachers 
 
 | #    | Requirement                                                                                                                                                                                                                            | Where it is enforced                                 |
 | ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| FR1  | Sign-up by role. Students: e-mail must be `USN@bit-bangalore.edu.in`. Teachers: the college staff e-mail domain. Alumni: any e-mail, old USN, always manual review                                                                     | `server/src/services/emailRules.ts`, register route  |
+| FR1  | Sign-up by role. Students: e-mail must be `USN@bit-bangalore.edu.in`. Teachers: the college staff e-mail domain, and not a student's USN address. Alumni: any e-mail, old USN, always manual review                                    | `server/src/services/emailRules.ts`, register route  |
 | FR2  | Every sign-up uploads an ID card (JPEG/PNG/WebP, max 5 MB). An image judged over **90 %** likely to be AI-generated is refused                                                                                                         | `aiImageCheck.ts`, `AI_REJECT_THRESHOLD` in `shared` |
 | FR3  | New accounts are **pending** until an admin approves them; pending or rejected accounts cannot sign in                                                                                                                                 | login route, Admin › Approvals                       |
 | FR4  | Members are shown only by display name and role badge; real name, USN, phone, e-mail and ID card are visible to admins only                                                                                                            | response serialisers, `GET /admin/users/:id/pii`     |
@@ -108,13 +108,13 @@ The code is one repository with three npm workspaces:
 
 ### 3.3 Middleware chains
 
-| Route group                | Chain                                                                  |
-| -------------------------- | ---------------------------------------------------------------------- |
-| Sign-up                    | rate limit → Multer → zod → e-mail rule → AI check → controller        |
-| Sign-in                    | rate limit → zod → controller                                          |
-| Posting (threads, answers) | `verifyJwt` → `checkRestriction` → zod → profanity filter → controller |
-| Voting, event registration | `verifyJwt` → `checkRestriction` → controller                          |
-| Admin                      | `verifyJwt` → `requireRole('admin')` → controller                      |
+| Route group                | Chain                                                                                           |
+| -------------------------- | ----------------------------------------------------------------------------------------------- |
+| Sign-up                    | rate limit → Multer → image check → zod → e-mail rule → duplicate check → AI check → controller |
+| Sign-in                    | rate limit → zod → controller                                                                   |
+| Posting (threads, answers) | `verifyJwt` → `checkRestriction` → zod → board access → profanity filter → controller           |
+| Voting, event registration | `verifyJwt` → `checkRestriction` → controller                                                   |
+| Admin                      | `verifyJwt` → `requireRole('admin')` → controller                                               |
 
 All errors leave the server in one shape, `{ error: { code, message, details } }`, so the client can show a specific message for each case (for example `ACCOUNT_PENDING`, `TIMEOUT`, `RESTRICTED`, `REGISTRATION_CLOSED`).
 
@@ -122,7 +122,7 @@ All errors leave the server in one shape, `{ error: { code, message, details } }
 
 | Collection        | Key fields                                                                                                                                     | Indexes and notes                                                   |
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| User              | realName, usn, phone, email, passwordHash, displayName, role, status, idCardRef, aiScore, strikes, lastStrikeAt, timeoutUntil, restrictedUntil | unique email and display name                                       |
+| User              | realName, usn, phone, email, passwordHash, displayName, role, status, idCardRef, aiScore, strikes, lastStrikeAt, timeoutUntil, restrictedUntil | unique email, display name (ignoring case) and USN (when set)       |
 | Thread            | author, title, body, tag, score, answerCount                                                                                                   | `{tag, createdAt}`; text index on title and body for search         |
 | Answer            | thread, author, body, score                                                                                                                    | by thread, best first                                               |
 | Vote              | user, targetType, targetId, value                                                                                                              | unique `{user, targetType, targetId}`: one vote per member per post |
@@ -147,8 +147,9 @@ All errors leave the server in one shape, `{ error: { code, message, details } }
 **Posting with moderation**
 
 1. `checkRestriction` refuses a member who is in a timeout (429 `TIMEOUT`) or restricted (403 `RESTRICTED`).
-2. The profanity filter normalises the text (case, repeated letters, letter-for-symbol swaps, spaced-out letters) and checks it against the word list, skipping the allowlist.
-3. A clean post is saved. A profane one is **not saved**: `recordOffence` logs a Warning, resets strikes older than 30 days, adds a strike and returns _timeout_ (1 minute) or _restrict_ (1 day), and the member gets 422 with the reason.
+2. Board access is checked next (403, or 404 for a hidden thread), before the profanity filter, so a post the member could never make does not cost them a strike.
+3. The profanity filter normalises the text (case, repeated letters, letter-for-symbol swaps, spaced-out letters) and checks it against the word list, skipping the allowlist.
+4. A clean post is saved. A profane one is **not saved**: `recordOffence` logs a Warning, resets strikes older than 30 days, adds a strike and returns _timeout_ (1 minute) or _restrict_ (1 day), and the member gets 422 with the reason.
 
 **Voting**
 A vote is an upsert on the unique `{user, target}` record. The post's cached score is updated in the same step by `$inc: newValue − oldValue`, so changing a vote from +1 to −1 moves the score by −2 and a double vote never double counts.
@@ -195,7 +196,7 @@ The sample data in these screenshots is from the local demo database.
 
 - **One source of rules.** Board access (`canAccess`, `postableTags`), limits and error codes live in `shared/`. The server enforces them and the client uses the same functions to hide boards and buttons, so the UI never offers something the server will refuse.
 - **No personal data leaks.** Every public response goes through a serialiser that emits only `id`, `displayName` and `role` for people. Tests assert that no USN, phone, real name or e-mail appears in thread, answer, vote, event or stats responses.
-- **Constant-time sign-in failure.** A sign-in for an unknown e-mail still runs bcrypt against a dummy hash, so response time does not reveal which e-mails are registered.
+- **No account probing by timing.** A sign-in for an unknown e-mail still runs bcrypt against a dummy hash, so it takes about as long as a wrong password and response time does not reveal which e-mails are registered.
 - **Restriction awareness in the client.** After a refusal the client shows the reason and the remaining time and disables posting until it ends, instead of letting the member retry.
 - **Production guard.** On start-up in production the server validates its configuration with zod and exits with a clear message if, for example, `MONGODB_URI` is missing or `JWT_SECRET` is too short. Development without a `.env` starts an in-memory database with demo accounts instead.
 - **First admin.** `npm run create-admin` creates or promotes an admin account directly in the database, prompting for the password without echoing it, so no admin password is ever stored in the repository.
@@ -215,7 +216,7 @@ The sample data in these screenshots is from the local demo database.
 | API collection     | Postman / `docs/postman/build.mjs --run`   | 33 requests in order against the running server, each with its expected status                                       |
 | Manual             | Browser at desktop and 390 px phone width  | layout, navigation and every flow by hand                                                                            |
 
-**Result: 82 server tests and 53 client tests pass; the 33-request Postman run passes.** **[TODO]** Re-run `npm test` before submission and update these counts.
+**Result: 84 server tests and 53 client tests pass; the 33-request Postman run passes.** **[TODO]** Re-run `npm test` before submission and update these counts.
 
 ### 5.2 Test cases for the core rules
 
@@ -264,14 +265,14 @@ The step-by-step guide is `DEPLOY.md`. **[TODO]** Add the live URLs once deploye
 - The AI-image check is probabilistic; a real-looking forged ID still needs the admin's eye, which is why every account is approved by hand.
 - The JWT is kept in `localStorage`; an httpOnly cookie would protect it better against cross-site scripting.
 - The free hosting tiers sleep when idle, so the first request after a quiet period is slow.
-- The profanity list is English-only; Kannada and Hindi words typed in Latin script are not caught.
+- The profanity filter covers English and romanised Hindi and Kannada (e.g. typed as _chutiya_ or _sule_), but text in Devanagari or Kannada script is not checked at all, and the word lists are short.
 
 ### 7.2 Future work
 
 - httpOnly cookie sessions and password reset by e-mail.
 - Notifications when a question is answered.
 - Accepted answers and simple reputation for helpful members.
-- Profanity lists for Kannada and Hindi.
+- Profanity checking for Devanagari and Kannada script, and longer Hindi and Kannada word lists.
 - Event capacity limits and reminders.
 
 ---
