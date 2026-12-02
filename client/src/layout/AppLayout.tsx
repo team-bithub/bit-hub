@@ -7,7 +7,10 @@ import { cx } from '../lib/cx';
 
 function Logo() {
   return (
-    <Link to="/" className="flex items-center gap-2 font-semibold tracking-tight text-ink-900">
+    <Link
+      to="/"
+      className="flex shrink-0 items-center gap-2 font-semibold tracking-tight whitespace-nowrap text-ink-900"
+    >
       <img src="/favicon.svg" alt="" className="size-7" />
       BIT HUB
     </Link>
@@ -28,7 +31,7 @@ export function AppLayout() {
   return (
     <div className="min-h-dvh">
       <header className="sticky top-0 z-10 border-b border-ink-200 bg-white/90 backdrop-blur">
-        <div className="mx-auto flex h-14 max-w-6xl items-center gap-4 px-4">
+        <div className="mx-auto flex h-14 max-w-6xl items-center gap-2 px-3 sm:gap-4 sm:px-4">
           <Logo />
           <nav aria-label="Main" className="flex flex-1 items-center gap-1">
             <NavLink to="/boards" className={navClass}>
