@@ -4,17 +4,18 @@ import { RedirectIfSignedIn, RequireAuth } from './auth/RequireAuth';
 import { AppLayout, AuthLayout } from './layout/AppLayout';
 import { AdminLayout } from './pages/admin/AdminLayout';
 import { ApprovalsTab } from './pages/admin/ApprovalsTab';
+import { EventsTab } from './pages/admin/EventsTab';
 import { RestrictionsTab } from './pages/admin/RestrictionsTab';
+import { SponsorTab } from './pages/admin/SponsorTab';
 import { UsersTab } from './pages/admin/UsersTab';
 import { BoardsPage } from './pages/boards/BoardsPage';
 import { ThreadPage } from './pages/boards/ThreadPage';
 import { EventsPage } from './pages/events/EventsPage';
 import { LoginPage } from './pages/LoginPage';
-import { Placeholder } from './pages/Placeholder';
 import { RegisterPage } from './pages/RegisterPage';
 import { ForbiddenPage, NotFoundPage } from './pages/StatusPages';
 
-// Route map. Placeholders mark pages still to be built and who owns them (PLAN.md).
+// Route map.
 const router = createBrowserRouter([
   {
     element: (
@@ -50,8 +51,8 @@ const router = createBrowserRouter([
           { path: 'approvals', element: <ApprovalsTab /> },
           { path: 'users', element: <UsersTab /> },
           { path: 'restrictions', element: <RestrictionsTab /> },
-          { path: 'events', element: <Placeholder title="Events" owner="Part B" /> },
-          { path: 'sponsor', element: <Placeholder title="Sponsored strip" owner="Part B" /> },
+          { path: 'events', element: <EventsTab /> },
+          { path: 'sponsor', element: <SponsorTab /> },
         ],
       },
       { path: '/forbidden', element: <ForbiddenPage /> },

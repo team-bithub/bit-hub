@@ -24,7 +24,8 @@ const STATUS_STYLE: Record<EventStatus, { label: string; className: string }> = 
   closed: { label: 'Closed', className: 'bg-ink-100 text-ink-500 ring-ink-200' },
 };
 
-function StatusBadge({ status }: { status: EventStatus }) {
+/** Registration status of an event. Also used in Admin › Events. */
+export function EventStatusBadge({ status }: { status: EventStatus }) {
   const s = STATUS_STYLE[status];
   return (
     <span
@@ -121,7 +122,7 @@ function EventCard({
     <Card className="flex flex-col gap-3 p-5">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <h3 className="font-semibold text-ink-900">{event.title}</h3>
-        <StatusBadge status={status} />
+        <EventStatusBadge status={status} />
       </div>
       <p className="text-sm break-words whitespace-pre-wrap text-ink-700">{event.description}</p>
       <dl className="space-y-1 text-xs text-ink-500">
