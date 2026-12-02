@@ -9,7 +9,10 @@ beforeAll(async () => {
 });
 
 const app = makeApp();
-const question = { title: 'Is the OS lab record due Monday?', body: 'Asking for the whole section.' };
+const question = {
+  title: 'Is the OS lab record due Monday?',
+  body: 'Asking for the whole section.',
+};
 
 const post = (auth: string, path: string, body: object) =>
   request(app).post(path).set('Authorization', auth).send(body);
@@ -29,9 +32,13 @@ describe('votes', () => {
     const res = await vote(voter.auth, 'thread', threadId, 1).expect(200);
     expect(res.body).toEqual({ targetType: 'thread', targetId: threadId, score: 1, myVote: 1 });
 
-    const asVoter = await request(app).get(`/api/threads/${threadId}`).set('Authorization', voter.auth);
+    const asVoter = await request(app)
+      .get(`/api/threads/${threadId}`)
+      .set('Authorization', voter.auth);
     expect(asVoter.body.thread).toMatchObject({ score: 1, myVote: 1 });
-    const asAuthor = await request(app).get(`/api/threads/${threadId}`).set('Authorization', author.auth);
+    const asAuthor = await request(app)
+      .get(`/api/threads/${threadId}`)
+      .set('Authorization', author.auth);
     expect(asAuthor.body.thread).toMatchObject({ score: 1, myVote: 0 });
     expect(JSON.stringify(asAuthor.body)).not.toContain(voter.user.displayName);
   });
@@ -78,13 +85,19 @@ describe('votes', () => {
   it('votes on answers and sorts the best answer first', async () => {
     const { author, voter, threadId } = await setup();
     const alumnus = await createUser('alumni');
-    const a1 = await post(author.auth, `/api/threads/${threadId}/answers`, { body: 'First answer' }).expect(201);
-    const a2 = await post(alumnus.auth, `/api/threads/${threadId}/answers`, { body: 'Better answer' }).expect(201);
+    const a1 = await post(author.auth, `/api/threads/${threadId}/answers`, {
+      body: 'First answer',
+    }).expect(201);
+    const a2 = await post(alumnus.auth, `/api/threads/${threadId}/answers`, {
+      body: 'Better answer',
+    }).expect(201);
 
     expect((await vote(voter.auth, 'answer', a2.body.id, 1)).body.score).toBe(1);
     await vote(voter.auth, 'answer', a1.body.id, -1).expect(200);
 
-    const detail = await request(app).get(`/api/threads/${threadId}`).set('Authorization', voter.auth);
+    const detail = await request(app)
+      .get(`/api/threads/${threadId}`)
+      .set('Authorization', voter.auth);
     expect(detail.body.answers.map((a: { id: string }) => a.id)).toEqual([a2.body.id, a1.body.id]);
     expect(detail.body.answers[0].myVote).toBe(1);
     expect((await Answer.findById(a1.body.id))!.score).toBe(-1);
@@ -100,8 +113,12 @@ describe('votes', () => {
     const teacher = await createUser('teacher');
     const otherTeacher = await createUser('teacher');
     const student = await createUser('student');
-    const t = await post(teacher.auth, '/api/threads', { ...question, tag: 'teachers' }).expect(201);
-    const a = await post(otherTeacher.auth, `/api/threads/${t.body.id}/answers`, { body: 'Noted.' }).expect(201);
+    const t = await post(teacher.auth, '/api/threads', { ...question, tag: 'teachers' }).expect(
+      201,
+    );
+    const a = await post(otherTeacher.auth, `/api/threads/${t.body.id}/answers`, {
+      body: 'Noted.',
+    }).expect(201);
 
     await vote(student.auth, 'thread', t.body.id, 1).expect(404);
     await vote(student.auth, 'answer', a.body.id, 1).expect(404);
@@ -115,13 +132,20 @@ describe('votes', () => {
     await vote(voter.auth, 'thread', 'nope', 1).expect(400);
     await vote(voter.auth, 'answer', threadId, 1).expect(404); // a thread id is not an answer
     await vote(voter.auth, 'thread', '0123456789abcdef01234567', 1).expect(404);
-    await request(app).post('/api/votes').send({ targetType: 'thread', targetId: threadId, value: 1 }).expect(401);
+    await request(app)
+      .post('/api/votes')
+      .send({ targetType: 'thread', targetId: threadId, value: 1 })
+      .expect(401);
   });
 
   it('blocks voting during a timeout or restriction', async () => {
     const { threadId } = await setup();
-    const timedOut = await createUser('student', 'active', { timeoutUntil: new Date(Date.now() + 60_000) });
-    const restricted = await createUser('student', 'active', { restrictedUntil: new Date(Date.now() + 86_400_000) });
+    const timedOut = await createUser('student', 'active', {
+      timeoutUntil: new Date(Date.now() + 60_000),
+    });
+    const restricted = await createUser('student', 'active', {
+      restrictedUntil: new Date(Date.now() + 86_400_000),
+    });
     await vote(timedOut.auth, 'thread', threadId, 1).expect(429);
     await vote(restricted.auth, 'thread', threadId, 1).expect(403);
   });
