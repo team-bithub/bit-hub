@@ -165,6 +165,37 @@ describe('events', () => {
   });
 });
 
+describe('events list at scale', () => {
+  it('never drops new open or upcoming events once there are more than 100 events', async () => {
+    const admin = await createUser('admin');
+    const student = await createUser('student');
+    // 105 past events, created first, so they are the oldest by startDate.
+    await Event.insertMany(
+      Array.from({ length: 105 }, (_, i) => ({
+        title: `Past event ${i}`,
+        description: 'An event that has already happened.',
+        startDate: new Date(Date.now() - (300 - i) * DAY),
+        endDate: new Date(Date.now() - (299 - i) * DAY),
+        createdBy: admin.user._id,
+      })),
+    );
+    const openId = await makeEvent(admin, -HOUR, DAY, 'Open now');
+    const upcomingId = await makeEvent(admin, 2 * DAY, 3 * DAY, 'Coming soon');
+
+    const res = await get(student.auth, '/api/events').expect(200);
+    const items = res.body.items as { id: string; status: string; endDate: string }[];
+    expect(items.map((e) => e.id)).toEqual(expect.arrayContaining([openId, upcomingId]));
+    expect(items[0]!.id).toBe(openId);
+    expect(items[1]!.id).toBe(upcomingId);
+
+    // Past events: most recent first.
+    const past = items.filter((e) => e.status === 'closed');
+    expect(past.length).toBeGreaterThan(0);
+    const ends = past.map((e) => new Date(e.endDate).getTime());
+    expect(ends).toEqual([...ends].sort((x, y) => y - x));
+  });
+});
+
 describe('admin event stats', () => {
   it('shows live totals by role and by day, and recent registrants without PII', async () => {
     const admin = await createUser('admin');
