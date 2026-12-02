@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { Router, type RequestHandler } from 'express';
 import { isValidObjectId, Types } from 'mongoose';
 import { z } from 'zod';
 import {
@@ -27,7 +27,7 @@ import {
   verifyJwt,
 } from '../middleware/index.js';
 import { Answer, Thread, Vote } from '../models/index.js';
-import { canAccess, visibleTags } from '../services/audience.js';
+import { canAccess, canPostThread, visibleTags } from '../services/audience.js';
 import { HttpError, notFound } from '../utils/HttpError.js';
 
 // Only these author fields are ever loaded for posts, so PII cannot reach a response.
@@ -103,6 +103,24 @@ async function findVisibleThread(id: unknown, role: Role): Promise<ThreadRow> {
   return thread;
 }
 
+// Access checks run as middleware *before* profanityFilter: a post the user was never allowed to
+// make gets a plain 403/404, not a profanity strike and timeout.
+
+/** POST /api/threads: the user's role must be allowed to post on the chosen board. */
+const requireBoardAccess: RequestHandler = (req, _res, next) => {
+  const { tag } = req.body as CreateThreadInput;
+  if (!canPostThread(currentUser(req).role as Role, tag)) {
+    throw new HttpError(403, 'FORBIDDEN', 'You cannot post on this board');
+  }
+  next();
+};
+
+/** POST /api/threads/:id/answers: loads the thread into res.locals.thread, or 404s if hidden or missing. */
+const loadVisibleThread: RequestHandler = async (req, res, next) => {
+  res.locals.thread = await findVisibleThread(req.params.id, currentUser(req).role as Role);
+  next();
+};
+
 /** Part B boards: /api/threads. Every route is for signed-in, verified members only. */
 export function threadsRouter({ config }: AppDeps): Router {
   const router = Router();
@@ -138,13 +156,11 @@ export function threadsRouter({ config }: AppDeps): Router {
     '/',
     checkRestriction,
     validateBody(createThreadSchema),
+    requireBoardAccess,
     profanityFilter(['title', 'body']),
     async (req, res) => {
       const user = currentUser(req);
       const { title, body, tag } = req.body as CreateThreadInput;
-      if (!canAccess(user.role as Role, tag)) {
-        throw new HttpError(403, 'FORBIDDEN', 'You cannot post on this board');
-      }
       const thread = await Thread.create({ author: user._id, title, body, tag });
       const detail: ThreadDetail = {
         ...toSummary({
@@ -184,10 +200,11 @@ export function threadsRouter({ config }: AppDeps): Router {
     '/:id/answers',
     checkRestriction,
     validateBody(createAnswerSchema),
+    loadVisibleThread,
     profanityFilter(['body']),
     async (req, res) => {
       const user = currentUser(req);
-      const thread = await findVisibleThread(req.params.id, user.role as Role);
+      const thread = res.locals.thread as ThreadRow;
       const { body } = req.body as CreateAnswerInput;
 
       const answer = await Answer.create({ thread: thread._id, author: user._id, body });

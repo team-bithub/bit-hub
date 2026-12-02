@@ -28,7 +28,13 @@ describe('threads', () => {
   it('creates a thread and lists it with only public author fields', async () => {
     const student = await createUser('student');
     const created = await post(student.auth, '/api/threads', question).expect(201);
-    expect(created.body).toMatchObject({ title: question.title, tag: 'all', score: 0, answerCount: 0, myVote: 0 });
+    expect(created.body).toMatchObject({
+      title: question.title,
+      tag: 'all',
+      score: 0,
+      answerCount: 0,
+      myVote: 0,
+    });
     expect(created.body.author.displayName).toBe(student.user.displayName);
 
     const list = await get(student.auth, '/api/threads').expect(200);
@@ -50,7 +56,9 @@ describe('threads', () => {
     const student = await createUser('student');
     const alumnus = await createUser('alumni');
     const admin = await createUser('admin');
-    const t = await post(teacher.auth, '/api/threads', { ...question, tag: 'teachers' }).expect(201);
+    const t = await post(teacher.auth, '/api/threads', { ...question, tag: 'teachers' }).expect(
+      201,
+    );
 
     expect((await get(student.auth, '/api/threads')).body.total).toBe(0);
     expect((await get(alumnus.auth, '/api/threads')).body.total).toBe(0);
@@ -65,12 +73,38 @@ describe('threads', () => {
     await post(teacher.auth, '/api/threads', { ...question, tag: 'students' }).expect(403);
   });
 
+  it('lets alumni read and answer students-only threads, but not start them', async () => {
+    const student = await createUser('student');
+    const alumnus = await createUser('alumni');
+    const teacher = await createUser('teacher');
+    const placement = {
+      title: 'Placement prep for Infosys?',
+      body: 'What did the interview cover?',
+    };
+    const t = await post(student.auth, '/api/threads', { ...placement, tag: 'students' }).expect(
+      201,
+    );
+
+    const list = await get(alumnus.auth, '/api/threads?tag=students').expect(200);
+    expect(list.body.total).toBe(1);
+    await get(alumnus.auth, `/api/threads/${t.body.id}`).expect(200);
+    await post(alumnus.auth, `/api/threads/${t.body.id}/answers`, {
+      body: 'Aptitude, then a DSA round.',
+    }).expect(201);
+
+    await post(alumnus.auth, '/api/threads', { ...placement, tag: 'students' }).expect(403);
+    // The students board is still hidden from teachers.
+    await get(teacher.auth, `/api/threads/${t.body.id}`).expect(404);
+  });
+
   it('adds answers and keeps answerCount in step', async () => {
     const student = await createUser('student');
     const alumnus = await createUser('alumni');
     const t = await post(student.auth, '/api/threads', question).expect(201);
 
-    await post(alumnus.auth, `/api/threads/${t.body.id}/answers`, { body: 'Practise joins.' }).expect(201);
+    await post(alumnus.auth, `/api/threads/${t.body.id}/answers`, {
+      body: 'Practise joins.',
+    }).expect(201);
     await post(student.auth, `/api/threads/${t.body.id}/answers`, { body: 'Thanks!' }).expect(201);
     const detail = await get(student.auth, `/api/threads/${t.body.id}`).expect(200);
     expect(detail.body.thread.answerCount).toBe(2);
@@ -80,7 +114,10 @@ describe('threads', () => {
 
   it('finds threads by text search', async () => {
     const student = await createUser('student');
-    await post(student.auth, '/api/threads', { title: 'Best book for DAA?', body: 'Looking for a good DAA textbook.' }).expect(201);
+    await post(student.auth, '/api/threads', {
+      title: 'Best book for DAA?',
+      body: 'Looking for a good DAA textbook.',
+    }).expect(201);
     await post(student.auth, '/api/threads', question).expect(201);
     const res = await get(student.auth, '/api/threads?q=DAA').expect(200);
     expect(res.body.total).toBe(1);
@@ -88,8 +125,14 @@ describe('threads', () => {
 
   it('blocks a profane thread or answer without saving it, then times the user out', async () => {
     const student = await createUser('student');
-    const blocked = await post(student.auth, '/api/threads', { ...question, body: 'this lab is shit honestly' }).expect(422);
-    expect(blocked.body.error).toMatchObject({ code: 'PROFANITY_BLOCKED', details: { action: 'timeout' } });
+    const blocked = await post(student.auth, '/api/threads', {
+      ...question,
+      body: 'this lab is shit honestly',
+    }).expect(422);
+    expect(blocked.body.error).toMatchObject({
+      code: 'PROFANITY_BLOCKED',
+      details: { action: 'timeout' },
+    });
     expect(await Thread.countDocuments()).toBe(0);
     expect(await Warning.countDocuments()).toBe(1);
 
@@ -98,10 +141,40 @@ describe('threads', () => {
     expect(timedOut.body.error.code).toBe('TIMEOUT');
   });
 
+  it('checks board access before moderation, so no strike for a post that was never allowed', async () => {
+    const teacher = await createUser('teacher');
+    const student = await createUser('student');
+    const profane = { ...question, body: 'this lab is shit honestly' };
+
+    // Wrong board: a plain 403, not a profanity strike.
+    await post(teacher.auth, '/api/threads', { ...profane, tag: 'students' }).expect(403);
+    // Hidden or missing thread: a plain 404, not a profanity strike.
+    const hidden = await post(teacher.auth, '/api/threads', {
+      ...question,
+      tag: 'teachers',
+    }).expect(201);
+    await post(student.auth, `/api/threads/${hidden.body.id}/answers`, {
+      body: 'total shit',
+    }).expect(404);
+    await post(student.auth, '/api/threads/0123456789abcdef01234567/answers', {
+      body: 'total shit',
+    }).expect(404);
+
+    expect(await Warning.countDocuments()).toBe(0);
+    // Neither user was timed out, so both can still post.
+    await post(teacher.auth, '/api/threads', { ...question, tag: 'teachers' }).expect(201);
+    await post(student.auth, '/api/threads', question).expect(201);
+  });
+
   it('allows mild words like crazy and idiot', async () => {
     const student = await createUser('student');
-    const t = await post(student.auth, '/api/threads', { ...question, body: 'This syllabus is crazy, I feel like an idiot.' }).expect(201);
-    await post(student.auth, `/api/threads/${t.body.id}/answers`, { body: 'Same, it is mad.' }).expect(201);
+    const t = await post(student.auth, '/api/threads', {
+      ...question,
+      body: 'This syllabus is crazy, I feel like an idiot.',
+    }).expect(201);
+    await post(student.auth, `/api/threads/${t.body.id}/answers`, {
+      body: 'Same, it is mad.',
+    }).expect(201);
     expect(await Answer.countDocuments()).toBe(1);
   });
 });

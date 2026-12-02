@@ -42,7 +42,11 @@ async function swapVote(key: Key, value: VoteValue | 0): Promise<VoteValue | 0> 
     return (old?.value as VoteValue | undefined) ?? 0;
   }
   const upsert = () =>
-    Vote.findOneAndUpdate(key, { $set: { value } }, { upsert: true, returnDocument: 'before' }).lean();
+    Vote.findOneAndUpdate(
+      key,
+      { $set: { value } },
+      { upsert: true, returnDocument: 'before' },
+    ).lean();
   let old;
   try {
     old = await upsert();

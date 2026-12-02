@@ -35,7 +35,11 @@ export const CONTENT_LIMITS = {
 } as const;
 
 export const createThreadSchema = z.object({
-  title: z.string().trim().min(CONTENT_LIMITS.THREAD_TITLE_MIN).max(CONTENT_LIMITS.THREAD_TITLE_MAX),
+  title: z
+    .string()
+    .trim()
+    .min(CONTENT_LIMITS.THREAD_TITLE_MIN)
+    .max(CONTENT_LIMITS.THREAD_TITLE_MAX),
   body: z.string().trim().min(CONTENT_LIMITS.THREAD_BODY_MIN).max(CONTENT_LIMITS.THREAD_BODY_MAX),
   tag: z.enum(AUDIENCE_TAGS).default('all'),
 });

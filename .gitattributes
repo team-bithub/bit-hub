@@ -1,0 +1,9 @@
+# Store every text file with LF line endings, whatever the OS or editor (team works on Windows).
+* text=auto eol=lf
+
+# Binary files: never touch.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.ico binary
