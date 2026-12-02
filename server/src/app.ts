@@ -8,6 +8,8 @@ import { authRouter } from './routes/auth.js';
 import { adminUsersRouter } from './routes/admin.js';
 import { threadsRouter } from './routes/threads.js';
 import { votesRouter } from './routes/votes.js';
+import { eventsRouter } from './routes/events.js';
+import { adminContentRouter, sponsorRouter } from './routes/adminContent.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 
 /** Everything the app needs from outside, so tests can swap in fakes. */
@@ -29,10 +31,13 @@ export function createApp(deps: AppDeps): Express {
     res.json({ ok: true });
   });
   app.use('/api/auth', authRouter(deps));
+  // Part B's admin tabs (events, sponsor) first; it only claims /events and /sponsor.
+  app.use('/api/admin', adminContentRouter(deps));
   app.use('/api/admin', adminUsersRouter(deps));
   app.use('/api/threads', threadsRouter(deps));
   app.use('/api/votes', votesRouter(deps));
-  // Part B mounts /api/events, /api/sponsor and its /api/admin routes here.
+  app.use('/api/events', eventsRouter(deps));
+  app.use('/api/sponsor', sponsorRouter());
 
   app.use(notFoundHandler);
   app.use(errorHandler);

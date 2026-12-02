@@ -53,6 +53,15 @@ All routes need a signed-in, active user (`Authorization: Bearer <token>`). Type
 | GET | `/api/threads/:id` | `{ thread, answers }`: answers best first, with the user's own vote (`myVote`). 404 if hidden from the user's role |
 | POST | `/api/threads/:id/answers` | `{ body (2-5000) }`. 404 if the thread is hidden or missing |
 | POST | `/api/votes` | `{ targetType: "thread"\|"answer", targetId, value: 1\|-1\|0 }` → `{ targetType, targetId, score, myVote }`. `0` removes your vote. 404 for a post you cannot see, 403 on your own post |
+| GET | `/api/events?status=` | `{ items }`: open first, then upcoming, then closed (or filter by `upcoming`/`open`/`closed`). Each has `status`, `registrationCount` and your own `registered` |
+| GET | `/api/events/:id` | One event, same shape |
+| POST | `/api/events` | **Admin.** `{ title (3-150), description (10-5000), startDate, endDate }` (ISO dates; end after start) |
+| POST | `/api/events/:id/register` | One-click registration. 409 `REGISTRATION_CLOSED` outside the window, 409 `CONFLICT` if already registered |
+| DELETE | `/api/events/:id/register` | Cancel your registration; only while registration is open |
+| GET | `/api/admin/events/:id/stats` | **Admin.** Live `{ total, byRole, byDay (IST), recent }`; registrants shown by display name and role only |
+| DELETE | `/api/admin/events/:id` | **Admin.** Deletes the event and its registrations |
+| GET | `/api/sponsor` | **Public.** The active sponsored strip `{ sponsor: { text, link, active, updatedAt } \| null }` |
+| GET / PUT | `/api/admin/sponsor` | **Admin.** Read (even when switched off) or set `{ text (1-200), link? (http/https only), active? }`. There is only one strip |
 
 **Who sees which board**
 
@@ -66,6 +75,8 @@ All routes need a signed-in, active user (`Authorization: Bearer <token>`). Type
 Answers and votes follow the "reads and answers" column; an answer belongs to its thread's board.
 
 **Votes:** one per user per post (unique index); changing a vote moves the cached score by the difference with `$inc`, so concurrent clicks stay consistent. Who voted is never returned. You can't vote on your own post.
+
+**Events:** an event's `startDate`/`endDate` is its **registration window** (both inclusive): before it the event is `upcoming`, during it `open`, after it `closed`. Registering and cancelling only work while `open`, and registering is blocked during a timeout or restriction. One registration per user per event (unique index), so simultaneous clicks register once.
 
 Posting and voting are blocked with 429 `TIMEOUT` during a 1-minute timeout and 403 `RESTRICTED` during a restriction, and a profane post gets 422 `PROFANITY_BLOCKED` (see below). Access is checked first, so a post to a board you cannot use is a plain 403/404 and never costs a strike.
 
