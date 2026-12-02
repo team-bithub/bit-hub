@@ -164,6 +164,7 @@ function Thread({ id }: { id: string }) {
           score={thread.score}
           myVote={thread.myVote}
           disabled={!!blocked}
+          own={thread.author.id === user?.id}
           onError={onVoteError}
         />
         <article className="min-w-0 flex-1 space-y-3">
@@ -193,6 +194,7 @@ function Thread({ id }: { id: string }) {
               score={a.score}
               myVote={a.myVote}
               disabled={!!blocked}
+              own={a.author.id === user?.id}
               onError={onVoteError}
             />
             <div className="min-w-0 flex-1 space-y-2">

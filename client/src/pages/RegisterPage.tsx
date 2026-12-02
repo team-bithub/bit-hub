@@ -65,7 +65,9 @@ function StepIndicator({ current }: { current: Step }) {
             className={cx(
               'flex size-6 shrink-0 items-center justify-center rounded-full',
               i < index && 'bg-accent-700 text-white',
-              i === index && 'bg-accent-500 text-ink-900',
+              // Current step: green ring and number on white (6.95:1), so it stands apart
+              // from the filled "done" steps and stays readable.
+              i === index && 'bg-white text-accent-700 ring-2 ring-accent-600',
               i > index && 'bg-ink-100 text-ink-500',
             )}
           >

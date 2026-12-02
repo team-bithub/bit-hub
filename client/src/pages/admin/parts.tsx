@@ -5,8 +5,10 @@ import { Spinner } from '../../components/ui/Spinner';
 import { api } from '../../lib/api';
 import { cx } from '../../lib/cx';
 
+// Caution states use orange: accent is the brand green (it would read as "fine"), and amber is
+// the teacher badge.
 const STATUS_STYLE: Record<UserStatus, string> = {
-  pending: 'bg-accent-50 text-accent-700 ring-accent-100',
+  pending: 'bg-orange-50 text-orange-700 ring-orange-200',
   active: 'bg-emerald-50 text-emerald-800 ring-emerald-200',
   rejected: 'bg-ink-100 text-ink-600 ring-ink-200',
 };
@@ -30,9 +32,9 @@ export function StatusBadge({ status }: { status: UserStatus }) {
  */
 export function AiScore({ score }: { score: number | null }) {
   if (score === null) {
-    return <span className="text-xs font-medium text-accent-700">AI check unavailable</span>;
+    return <span className="text-xs font-medium text-orange-700">AI check unavailable</span>;
   }
-  const tone = score < 50 ? 'text-emerald-700' : score < 75 ? 'text-accent-700' : 'text-red-700';
+  const tone = score < 50 ? 'text-emerald-700' : score < 75 ? 'text-orange-700' : 'text-red-700';
   const label = score < 50 ? 'Looks genuine' : score < 75 ? 'Check carefully' : 'Likely edited';
   return (
     <span className={cx('text-xs font-medium', tone)}>
