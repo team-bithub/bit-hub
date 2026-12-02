@@ -98,6 +98,24 @@ describe('threads', () => {
     expect(timedOut.body.error.code).toBe('TIMEOUT');
   });
 
+  it('checks board access before moderation, so no strike for a post that was never allowed', async () => {
+    const teacher = await createUser('teacher');
+    const student = await createUser('student');
+    const profane = { ...question, body: 'this lab is shit honestly' };
+
+    // Wrong board: a plain 403, not a profanity strike.
+    await post(teacher.auth, '/api/threads', { ...profane, tag: 'students' }).expect(403);
+    // Hidden or missing thread: a plain 404, not a profanity strike.
+    const hidden = await post(teacher.auth, '/api/threads', { ...question, tag: 'teachers' }).expect(201);
+    await post(student.auth, `/api/threads/${hidden.body.id}/answers`, { body: 'total shit' }).expect(404);
+    await post(student.auth, '/api/threads/0123456789abcdef01234567/answers', { body: 'total shit' }).expect(404);
+
+    expect(await Warning.countDocuments()).toBe(0);
+    // Neither user was timed out, so both can still post.
+    await post(teacher.auth, '/api/threads', { ...question, tag: 'teachers' }).expect(201);
+    await post(student.auth, '/api/threads', question).expect(201);
+  });
+
   it('allows mild words like crazy and idiot', async () => {
     const student = await createUser('student');
     const t = await post(student.auth, '/api/threads', { ...question, body: 'This syllabus is crazy, I feel like an idiot.' }).expect(201);
