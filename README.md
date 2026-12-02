@@ -35,6 +35,10 @@ Data is lost when the server stops, and the demo accounts are recreated on every
 
 `shared/` is compiled to `shared/dist`; the root scripts rebuild it first. After changing `shared/src`, run `npm run build -w shared` (or any root script).
 
+## Deploying
+
+Client on Vercel, API on Render, database on MongoDB Atlas: see [DEPLOY.md](DEPLOY.md). `npm run create-admin` creates the first admin in any database, production included.
+
 ## Client structure
 
 | Path | What |

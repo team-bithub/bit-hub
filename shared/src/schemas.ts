@@ -8,7 +8,8 @@ import {
   MODERATION,
 } from './constants.js';
 
-const password = z
+/** Password rule for every account (sign-up and the create-admin script). */
+export const passwordSchema = z
   .string()
   .min(8, { message: 'Password must be at least 8 characters' })
   // bcrypt only uses the first 72 bytes.
@@ -38,7 +39,7 @@ export const registerSchema = z
     displayName: z.string().trim().regex(DISPLAY_NAME_REGEX, {
       message: 'Display name: 3-24 letters, digits, dot or underscore',
     }),
-    password,
+    password: passwordSchema,
   })
   .superRefine((val, ctx) => {
     if ((val.role === 'student' || val.role === 'alumni') && !val.usn) {

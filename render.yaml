@@ -1,0 +1,37 @@
+# Render Blueprint for the BIT HUB API (see DEPLOY.md).
+# Render > New > Blueprint > pick this repo. Values marked sync: false are asked for once.
+services:
+  - type: web
+    name: bit-hub-api
+    runtime: node
+    plan: free
+    region: singapore
+    branch: main
+    # --include=dev: NODE_ENV=production would otherwise skip TypeScript, which the build needs.
+    buildCommand: npm ci --include=dev && npm run build -w shared && npm run build -w server
+    startCommand: npm run start -w server
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: '22'
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 7d
+      - key: MONGODB_URI
+        sync: false
+      - key: CLIENT_ORIGIN
+        sync: false
+      - key: STUDENT_EMAIL_DOMAIN
+        value: bit-bangalore.edu.in
+      - key: STAFF_EMAIL_DOMAIN
+        value: bit-bangalore.edu.in
+      - key: AI_CHECK_PROVIDER
+        value: sightengine
+      - key: SIGHTENGINE_API_USER
+        sync: false
+      - key: SIGHTENGINE_API_SECRET
+        sync: false
