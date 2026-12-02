@@ -17,7 +17,8 @@ import { PageSpinner } from '../../components/ui/Spinner';
 import { api, ApiRequestError, errorMessage } from '../../lib/api';
 import { formatDateTime, formatRelative } from '../../lib/format';
 import { useApi } from '../../lib/useApi';
-import { BoardTag, changesStanding, postErrorMessage, usePostingBlock, VoteControl } from './parts';
+import { changesStanding, postErrorMessage, usePostingBlock } from '../../lib/posting';
+import { BoardTag, VoteControl } from './parts';
 
 function Byline({ author, createdAt }: Pick<AnswerView, 'author' | 'createdAt'>) {
   return (

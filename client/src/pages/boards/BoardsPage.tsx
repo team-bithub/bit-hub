@@ -24,13 +24,8 @@ import { api, ApiRequestError, errorMessage } from '../../lib/api';
 import { cx } from '../../lib/cx';
 import { formatRelative } from '../../lib/format';
 import { useApi } from '../../lib/useApi';
-import {
-  BoardTag,
-  changesStanding,
-  postErrorMessage,
-  SponsorStrip,
-  usePostingBlock,
-} from './parts';
+import { changesStanding, postErrorMessage, usePostingBlock } from '../../lib/posting';
+import { BoardTag, SponsorStrip } from './parts';
 
 const isTag = (v: string | null): v is AudienceTag =>
   v !== null && (AUDIENCE_TAGS as readonly string[]).includes(v);
