@@ -56,10 +56,22 @@ api.interceptors.response.use(
       tokenStore.clear();
       window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
     }
-    if (!body) {
+    if (status === 0) {
       return Promise.reject(
-        new ApiRequestError(status, 'NETWORK', 'Could not reach BIT HUB. Check your connection.'),
+        new ApiRequestError(0, 'NETWORK', 'Could not reach BIT HUB. Check your connection.'),
       );
+    }
+    if (!body) {
+      // A response without our JSON error body (e.g. a blob request that failed).
+      const code: ApiErrorCode =
+        status === 404
+          ? 'NOT_FOUND'
+          : status === 403
+            ? 'FORBIDDEN'
+            : status === 401
+              ? 'UNAUTHENTICATED'
+              : 'INTERNAL';
+      return Promise.reject(new ApiRequestError(status, code, `Request failed (${status})`));
     }
     return Promise.reject(new ApiRequestError(status, body.code, body.message, body.details));
   },

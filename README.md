@@ -35,6 +35,10 @@ npm test                             # first run downloads a MongoDB binary (~75
 | `client/src/components/ui/` | Shared building blocks: `Button`, `Input`, `Select`, `Card`, `SectionHeader`, `RoleBadge`, `Alert`, `Spinner`, `TabNav` |
 | `client/src/layout/` | `AppLayout` (top bar for signed-in pages), `AuthLayout` (login/register) |
 | `client/src/pages/admin/AdminLayout.tsx` | Tabbed `/admin`: Approvals, Users, Restrictions (Part A), Events, Sponsor (Part B) |
+| `client/src/pages/LoginPage.tsx`, `RegisterPage.tsx` | Sign-in (explains pending/rejected accounts) and the 3-step sign-up: role → details (validated with the shared zod schema) → ID card |
+| `client/src/pages/admin/ApprovalsTab.tsx` | Sign-up queue: ID card next to the real details, AI score, approve (optionally as another role) or reject with a reason |
+| `client/src/pages/admin/UsersTab.tsx`, `RestrictionsTab.tsx` | Member search with inline role changes; restricted members (lift/extend) and the blocked-post log |
+| `client/src/test/` | Vitest + Testing Library (`npm run test -w client`) |
 
 Colours come from the `ink` (text/surfaces) and `accent` (actions) tokens in `client/src/index.css`; role colours live only in `RoleBadge`.
 
