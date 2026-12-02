@@ -66,3 +66,6 @@ export interface ApiError {
   error: string;
   details?: unknown;
 }
+
+// Part A: identity, admin and safety.
+export * from './auth';

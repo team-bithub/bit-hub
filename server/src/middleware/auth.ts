@@ -1,14 +1,16 @@
 import type { RequestHandler } from 'express';
-import { isValidObjectId } from 'mongoose';
 import type { Role } from '@bithub/shared';
-import { isProduction } from '../config/env';
 import { forbidden, unauthorized } from '../lib/http';
 import { User } from '../models/User';
+import { verifyToken } from '../services/tokens';
 
 export interface AuthUser {
   id: string;
   role: Role;
   displayName: string;
+  // Read by checkRestriction.
+  timeoutUntil: Date | null;
+  restrictedUntil: Date | null;
 }
 
 declare global {
@@ -20,19 +22,24 @@ declare global {
   }
 }
 
-// ---------------------------------------------------------------------------
-// PLACEHOLDER, owned by Part A. Replace with the real JWT check (by day 2-3).
-// Until then this dev stub reads the user id from the `x-dev-user-id` header
-// and loads that user from the database. It refuses every request in
-// production, so it can never be deployed by accident.
-// ---------------------------------------------------------------------------
+// Owned by Part A. Requires `Authorization: Bearer <token>` from POST /api/auth/login.
+// The user is reloaded on every request, so a rejected account or a role change takes effect
+// immediately rather than when the token expires. Only public fields are loaded (PII is select:false).
 export const verifyJwt: RequestHandler = async (req, _res, next) => {
-  if (isProduction) throw unauthorized('Authentication is not configured');
-  const id = req.header('x-dev-user-id');
-  if (!id || !isValidObjectId(id)) throw unauthorized();
-  const user = await User.findById(id).lean();
-  if (!user || user.status !== 'active') throw unauthorized();
-  req.user = { id: String(user._id), role: user.role, displayName: user.displayName };
+  const [scheme, token] = (req.header('authorization') ?? '').split(' ');
+  if (scheme !== 'Bearer' || !token) throw unauthorized();
+  const userId = verifyToken(token);
+  const user = userId
+    ? await User.findById(userId, 'role displayName status timeoutUntil restrictedUntil').lean()
+    : null;
+  if (!user || user.status !== 'active') throw unauthorized('Your session has ended; sign in again');
+  req.user = {
+    id: String(user._id),
+    role: user.role,
+    displayName: user.displayName,
+    timeoutUntil: user.timeoutUntil ?? null,
+    restrictedUntil: user.restrictedUntil ?? null,
+  };
   next();
 };
 
