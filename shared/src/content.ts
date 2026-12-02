@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { AUDIENCE_TAGS, type AudienceTag } from './constants.js';
+import { AUDIENCE_TAGS, type AudienceTag, type Role } from './constants.js';
 import type { PublicUser } from './types.js';
 
 // Part B: threads, answers, votes, events, sponsor strip.
@@ -78,4 +78,86 @@ export interface AnswerView {
 export interface ThreadWithAnswers {
   thread: ThreadDetail;
   answers: AnswerView[];
+}
+
+// ---------------------------------------------------------------------------
+// Events: registration is open only between startDate and endDate (inclusive).
+// ---------------------------------------------------------------------------
+
+export const EVENT_LIMITS = {
+  TITLE_MIN: 3,
+  TITLE_MAX: 150,
+  DESCRIPTION_MIN: 10,
+  DESCRIPTION_MAX: 5000,
+} as const;
+
+/** POST /api/events (admin). Dates are ISO strings; endDate must be after startDate. */
+export const createEventSchema = z
+  .object({
+    title: z.string().trim().min(EVENT_LIMITS.TITLE_MIN).max(EVENT_LIMITS.TITLE_MAX),
+    description: z
+      .string()
+      .trim()
+      .min(EVENT_LIMITS.DESCRIPTION_MIN)
+      .max(EVENT_LIMITS.DESCRIPTION_MAX),
+    startDate: z.coerce.date(),
+    endDate: z.coerce.date(),
+  })
+  .refine((e) => e.endDate > e.startDate, {
+    message: 'endDate must be after startDate',
+    path: ['endDate'],
+  });
+export type CreateEventInput = z.infer<typeof createEventSchema>;
+
+/** upcoming: registration not open yet; open: register now; closed: registration over. */
+export type EventStatus = 'upcoming' | 'open' | 'closed';
+
+export interface EventView {
+  id: string;
+  title: string;
+  description: string;
+  startDate: string;
+  endDate: string;
+  status: EventStatus;
+  registrationCount: number;
+  /** Whether the signed-in user is registered. */
+  registered: boolean;
+}
+
+/** GET /api/admin/events/:id/stats: live registration numbers for admins. */
+export interface EventStats {
+  eventId: string;
+  title: string;
+  status: EventStatus;
+  total: number;
+  byRole: Record<Role, number>;
+  /** Registrations per day (YYYY-MM-DD, Asia/Kolkata), oldest first. */
+  byDay: { date: string; count: number }[];
+  /** Most recent registrants, newest first (public fields only). */
+  recent: { user: PublicUser; registeredAt: string }[];
+}
+
+// ---------------------------------------------------------------------------
+// Sponsored strip: one banner at the top of the boards, managed by admins.
+// ---------------------------------------------------------------------------
+
+export const SPONSOR_TEXT_MAX = 200;
+
+/** PUT /api/admin/sponsor. The link must be http(s), so no javascript: URLs reach the page. */
+export const sponsorSchema = z.object({
+  text: z.string().trim().min(1).max(SPONSOR_TEXT_MAX),
+  link: z
+    .url({ protocol: /^https?$/, message: 'Link must start with http:// or https://' })
+    .max(500)
+    .nullish()
+    .transform((v) => v ?? null),
+  active: z.boolean().default(true),
+});
+export type SponsorInput = z.infer<typeof sponsorSchema>;
+
+export interface SponsorView {
+  text: string;
+  link: string | null;
+  active: boolean;
+  updatedAt: string;
 }

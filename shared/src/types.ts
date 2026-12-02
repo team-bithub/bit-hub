@@ -89,6 +89,7 @@ export type ApiErrorCode =
   | 'RESTRICTED'
   | 'PROFANITY_BLOCKED'
   | 'RATE_LIMITED'
+  | 'REGISTRATION_CLOSED'
   | 'INTERNAL';
 
 export interface ApiError {
