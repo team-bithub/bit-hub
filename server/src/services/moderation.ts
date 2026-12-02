@@ -52,7 +52,8 @@ export async function recordOffence(
         },
       },
     ],
-    { new: true },
+    // Mongoose 9 rejects update pipelines unless explicitly allowed (it does not cast them).
+    { returnDocument: 'after', updatePipeline: true },
   );
   if (!user) throw new HttpError(404, 'NOT_FOUND', 'User not found');
 

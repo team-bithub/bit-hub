@@ -1,5 +1,5 @@
 import { Router, type Request } from 'express';
-import { isValidObjectId, type FilterQuery } from 'mongoose';
+import { isValidObjectId, type QueryFilter } from 'mongoose';
 import { z } from 'zod';
 import {
   approveSchema,
@@ -53,7 +53,7 @@ export function adminUsersRouter({ config, idCards }: AppDeps): Router {
   // List users for the Users / Approvals / Restrictions tabs. No PII here.
   router.get('/users', async (req, res) => {
     const q = listQuery.parse(req.query);
-    const filter: FilterQuery<UserFields> = {};
+    const filter: QueryFilter<UserFields> = {};
     if (q.status) filter.status = q.status;
     if (q.role) filter.role = q.role;
     if (q.restricted === 'true') filter.restrictedUntil = { $gt: new Date() };
