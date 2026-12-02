@@ -3,6 +3,7 @@ import { isValidObjectId, Types } from 'mongoose';
 import { z } from 'zod';
 import {
   createEventSchema,
+  eventStatusAt,
   type CreateEventInput,
   type EventStatus,
   type EventView,
@@ -31,9 +32,7 @@ export function eventStatus(
   e: Pick<EventRow, 'startDate' | 'endDate'>,
   now = Date.now(),
 ): EventStatus {
-  if (now < e.startDate.getTime()) return 'upcoming';
-  if (now > e.endDate.getTime()) return 'closed';
-  return 'open';
+  return eventStatusAt(e.startDate, e.endDate, now);
 }
 
 export async function findEvent(id: unknown): Promise<EventRow> {
@@ -78,30 +77,33 @@ export function eventsRouter({ config }: AppDeps): Router {
   router.use(verifyJwt(config));
 
   // GET /api/events?status=upcoming|open|closed
-  // Open and upcoming events soonest first; closed events most recent first. At most 100.
+  // Open and upcoming events soonest first; closed events most recent first.
   router.get('/', async (req, res) => {
     const { status } = listQuery.parse(req.query);
     const now = new Date();
-    const filter =
-      status === 'upcoming'
-        ? { startDate: { $gt: now } }
-        : status === 'open'
-          ? { startDate: { $lte: now }, endDate: { $gte: now } }
-          : status === 'closed'
-            ? { endDate: { $lt: now } }
-            : {};
-    const sort: Record<string, 1 | -1> = status === 'closed' ? { endDate: -1 } : { startDate: 1 };
-    const events = await Event.find(filter, 'title description startDate endDate')
-      .sort(sort)
-      .limit(100)
-      .lean<EventRow[]>();
+    const query = (s: EventStatus, limit: number) => {
+      const filter =
+        s === 'upcoming'
+          ? { startDate: { $gt: now } }
+          : s === 'open'
+            ? { startDate: { $lte: now }, endDate: { $gte: now } }
+            : { endDate: { $lt: now } };
+      const sort: Record<string, 1 | -1> = s === 'closed' ? { endDate: -1 } : { startDate: 1 };
+      return Event.find(filter, 'title description startDate endDate')
+        .sort(sort)
+        .limit(limit)
+        .lean<EventRow[]>();
+    };
 
-    let views = await toViews(events, currentUser(req)._id);
-    if (!status) {
-      // Unfiltered: open first, then upcoming, then closed.
-      const rank: Record<EventStatus, number> = { open: 0, upcoming: 1, closed: 2 };
-      views = views.sort((a, b) => rank[a.status] - rank[b.status]);
-    }
+    // Unfiltered: each status gets its own query and limit, open first, then upcoming, then the
+    // most recent past events. (One query sorted by startDate and cut at 100 dropped the newest
+    // events once there were more than 100.)
+    const events = status
+      ? await query(status, 100)
+      : (
+          await Promise.all([query('open', 100), query('upcoming', 100), query('closed', 30)])
+        ).flat();
+    const views = await toViews(events, currentUser(req)._id);
     res.json({ items: views });
   });
 
