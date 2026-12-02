@@ -12,7 +12,7 @@ Verified-only Q&A platform for Bangalore Institute of Technology. See [PLAN.md](
 
 ## Getting started
 
-Requires Node 20+.
+Requires Node 20.19+ or 22.9+ (the npm scripts use `node --env-file-if-exists`, which older versions reject). Deployments use Node 22.
 
 ```bash
 npm install
@@ -34,6 +34,10 @@ npm test                             # first run downloads a MongoDB binary (~75
 Data is lost when the server stops, and the demo accounts are recreated on every start. The first start downloads a MongoDB binary (~780 MB, cached afterwards; the tests use the same one). To keep data, copy `server/.env.example` to `server/.env`, set `MONGODB_URI` to an Atlas cluster and run `npm run seed` once. Production refuses to start without `MONGODB_URI`, a real `JWT_SECRET` and the Sightengine AI check.
 
 `shared/` is compiled to `shared/dist`; the root scripts rebuild it first. After changing `shared/src`, run `npm run build -w shared` (or any root script).
+
+## Deploying
+
+Client on Vercel, API on Render, database on MongoDB Atlas: see [DEPLOY.md](DEPLOY.md). `npm run create-admin` creates the first admin in any database, production included.
 
 ## Client structure
 
