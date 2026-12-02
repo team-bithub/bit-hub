@@ -12,7 +12,7 @@ Verified-only Q&A platform for Bangalore Institute of Technology. See [PLAN.md](
 
 ## Getting started
 
-Requires Node 20+.
+Requires Node 20.19+ or 22.9+ (the npm scripts use `node --env-file-if-exists`, which older versions reject). Deployments use Node 22.
 
 ```bash
 npm install
