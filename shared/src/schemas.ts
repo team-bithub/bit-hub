@@ -1,0 +1,78 @@
+import { z } from 'zod';
+import {
+  DISPLAY_NAME_REGEX,
+  PHONE_REGEX,
+  ROLES,
+  SELF_REGISTER_ROLES,
+  USN_REGEX,
+  MODERATION,
+} from './constants.js';
+
+const password = z
+  .string()
+  .min(8, { message: 'Password must be at least 8 characters' })
+  // bcrypt only uses the first 72 bytes.
+  .max(72, { message: 'Password must be at most 72 characters' })
+  .regex(/[A-Za-z]/, { message: 'Password must contain a letter' })
+  .regex(/\d/, { message: 'Password must contain a digit' });
+
+/**
+ * Sign-up fields (sent as multipart/form-data together with the ID card file).
+ * The e-mail domain rule depends on server config, so the server checks it separately.
+ */
+export const registerSchema = z
+  .object({
+    role: z.enum(SELF_REGISTER_ROLES),
+    realName: z.string().trim().min(2).max(80),
+    usn: z
+      .string()
+      .trim()
+      .toUpperCase()
+      .optional()
+      .transform((v) => (v === '' ? undefined : v))
+      .refine((v) => v === undefined || USN_REGEX.test(v), {
+        message: 'USN must look like 1BI24IS027',
+      }),
+    phone: z.string().trim().regex(PHONE_REGEX, { message: 'Enter a 10-digit mobile number' }),
+    email: z.string().trim().toLowerCase().pipe(z.email()),
+    displayName: z.string().trim().regex(DISPLAY_NAME_REGEX, {
+      message: 'Display name: 3-24 letters, digits, dot or underscore',
+    }),
+    password,
+  })
+  .superRefine((val, ctx) => {
+    if ((val.role === 'student' || val.role === 'alumni') && !val.usn) {
+      ctx.addIssue({ code: 'custom', path: ['usn'], message: 'USN is required' });
+    }
+  })
+  // Teachers have no USN; drop anything sent.
+  .transform((val) => (val.role === 'teacher' ? { ...val, usn: undefined } : val));
+export type RegisterInput = z.infer<typeof registerSchema>;
+
+export const loginSchema = z.object({
+  email: z.string().trim().toLowerCase().pipe(z.email()),
+  password: z.string().min(1).max(72),
+});
+export type LoginInput = z.infer<typeof loginSchema>;
+
+export const approveSchema = z.object({
+  /** Optionally confirm or correct the role while approving (e.g. grant the alumni badge). */
+  role: z.enum(ROLES).optional(),
+});
+
+export const rejectSchema = z.object({
+  reason: z.string().trim().max(300).optional(),
+});
+
+export const setRoleSchema = z.object({
+  role: z.enum(ROLES),
+});
+
+export const restrictionSchema = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('lift') }),
+  z.object({
+    action: z.literal('extend'),
+    days: z.coerce.number().int().min(1).max(MODERATION.MAX_EXTEND_DAYS),
+  }),
+]);
+export type RestrictionInput = z.infer<typeof restrictionSchema>;

@@ -1,33 +1,65 @@
 # BIT HUB
 
-Verified-only Q&A boards for BIT. See [PLAN.md](PLAN.md) for the architecture, requirements and work split.
+Verified-only Q&A platform for Bangalore Institute of Technology. See [PLAN.md](PLAN.md) for the architecture and work split.
 
 ## Layout
-- `shared/`: types and constants used by both server and client (`@bithub/shared`)
-- `server/`: Express + TypeScript + Mongoose API
-- `client/`: React frontend (not started yet)
 
-## Run the API
+| Folder | What |
+|---|---|
+| `shared/` | Types, constants and zod schemas used by both server and client (`@bithub/shared`) |
+| `server/` | Express + Mongoose API |
+| `client/` | React app (not scaffolded yet) |
+
+## Getting started
+
+Requires Node 20+.
+
 ```bash
 npm install
-cp server/.env.example server/.env   # fill in MONGODB_URI, or leave it empty for an in-memory dev database
-npm run dev                          # http://localhost:4000/api/health
-npm test                             # Vitest + Supertest against an in-memory MongoDB
-npm run typecheck
+cp server/.env.example server/.env   # then fill in MONGODB_URI, JWT_SECRET, STAFF_EMAIL_DOMAIN
+npm run seed                         # test accounts: admin, student, teacher, alumni + one pending
+npm run dev:server                   # http://localhost:4000/api/health
+npm test                             # first run downloads a MongoDB binary (~750 MB) for the in-memory test DB
 ```
 
-## Auth during development
-Until Part A ships real JWT auth, `server/src/middleware/auth.ts` is a dev stub: send the header
-`x-dev-user-id: <a user's _id>` to act as that user. The stub refuses every request when `NODE_ENV=production`.
+`shared/` is compiled to `shared/dist`; the root scripts rebuild it first. After changing `shared/src`, run `npm run build -w shared` (or any root script).
 
-Files marked **PLACEHOLDER, owned by Part A** (`middleware/auth.ts`, `middleware/restriction.ts`,
-`services/moderation.ts`) keep their exported signatures when replaced, so Part B's routes keep working.
+## Part A API (identity, admin, safety)
 
-## API so far
+All errors look like `{ "error": { "code", "message", "details?" } }` (codes in `shared/src/types.ts`).
+
 | Method | Path | Notes |
 |---|---|---|
-| GET | `/api/health` | |
-| GET | `/api/threads?tag=&q=&page=` | Newest first; only tags the user's role may see |
-| POST | `/api/threads` | `{ title, body, tag }` |
-| GET | `/api/threads/:id` | Thread + answers (best first) + the user's own votes |
-| POST | `/api/threads/:id/answers` | `{ body }` |
+| POST | `/api/auth/register` | `multipart/form-data`: `role` (student/teacher/alumni), `realName`, `usn`, `phone`, `email`, `displayName`, `password`, file `idCard` (JPEG/PNG/WebP, ≤ 5 MB). Creates a **pending** account. |
+| POST | `/api/auth/login` | `{ email, password }` → `{ token, user }`. 403 `ACCOUNT_PENDING` / `ACCOUNT_REJECTED`. |
+| GET | `/api/auth/me` | Bearer token → `{ user }` |
+| GET | `/api/admin/users` | `?status=&role=&restricted=true&q=&page=&limit=` (no PII) |
+| GET | `/api/admin/users/:id/pii` | Real name, USN, phone, e-mail |
+| GET | `/api/admin/users/:id/id-card` | The ID card image |
+| POST | `/api/admin/users/:id/approve` | `{ role? }` |
+| POST | `/api/admin/users/:id/reject` | `{ reason? }` — also deletes the stored ID card |
+| POST | `/api/admin/users/:id/role` | `{ role }` |
+| POST | `/api/admin/users/:id/restriction` | `{ action: "lift" }` or `{ action: "extend", days }` |
+| GET | `/api/admin/warnings` | `?userId=&limit=` blocked-post log |
+
+### For Part B: using the middleware
+
+```ts
+import { verifyJwt, checkRestriction, validateBody, profanityFilter, currentUser, requireRole } from '../middleware/index.js';
+import { toPublicUser } from '../utils/serialize.js';
+
+const auth = verifyJwt(config);
+router.post('/threads', auth, checkRestriction, validateBody(threadSchema), profanityFilter(['title', 'body']), handler);
+router.post('/events', auth, requireRole('admin'), handler);
+```
+
+- `profanityFilter` stops a profane post with 422 `PROFANITY_BLOCKED` before your handler runs, records the strike and applies the timeout or restriction. Your handler needs no moderation code. `recordOffence()` (`services/moderation.ts`) is exported too if you need it directly.
+- `checkRestriction` returns 429 `TIMEOUT` or 403 `RESTRICTED` with `details.until`.
+- Only ever put `toPublicUser(user)` (id, displayName, role) in responses.
+
+### Choices made in Part A
+
+- **ID card storage: MongoDB GridFS** (`services/idCardStore.ts`), on the same Atlas cluster with no extra account. A Cloudinary store can implement the same `IdCardStore` interface later.
+- **AI check:** Sightengine `genai` model (`AI_CHECK_PROVIDER=sightengine`), or `mock` in development (refused in production). A score over 90 rejects the sign-up. If the API is down, the score is stored as `null` and the admin decides.
+- **Password hashing:** `bcryptjs` (same bcrypt algorithm, pure JS, so no native build on Windows).
+- A rejected applicant can register again with the same e-mail/USN; the old record is replaced.

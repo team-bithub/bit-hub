@@ -1,11 +1,11 @@
 import { Schema, model, type InferSchemaType } from 'mongoose';
-import { AUDIENCE_TAGS, LIMITS } from '@bithub/shared';
+import { AUDIENCE_TAGS, CONTENT_LIMITS as L } from '@bithub/shared';
 
 const threadSchema = new Schema(
   {
     author: { type: Schema.Types.ObjectId, ref: 'User', required: true },
-    title: { type: String, required: true, trim: true, maxlength: LIMITS.threadTitleMax },
-    body: { type: String, required: true, trim: true, maxlength: LIMITS.threadBodyMax },
+    title: { type: String, required: true, trim: true, maxlength: L.THREAD_TITLE_MAX },
+    body: { type: String, required: true, trim: true, maxlength: L.THREAD_BODY_MAX },
     tag: { type: String, enum: AUDIENCE_TAGS, default: 'all' },
     // Cached totals, kept in step by the vote and answer routes.
     score: { type: Number, default: 0 },

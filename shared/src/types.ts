@@ -1,0 +1,96 @@
+import type { Role, UserStatus } from './constants.js';
+
+/** The only user fields any non-admin ever sees. */
+export interface PublicUser {
+  id: string;
+  displayName: string;
+  role: Role;
+}
+
+/** The signed-in user's own view of themselves (still no PII). */
+export interface MeUser extends PublicUser {
+  status: UserStatus;
+  /** ISO date; set while restricted from asking or answering. */
+  restrictedUntil: string | null;
+  /** ISO date; set during a short timeout. */
+  timeoutUntil: string | null;
+}
+
+export interface AuthResponse {
+  token: string;
+  user: MeUser;
+}
+
+export interface RegisterResponse {
+  user: MeUser;
+  message: string;
+}
+
+/** Admin list row: moderation state, but no PII. */
+export interface AdminUserSummary extends PublicUser {
+  status: UserStatus;
+  aiScore: number | null;
+  strikes: number;
+  restrictedUntil: string | null;
+  timeoutUntil: string | null;
+  hasIdCard: boolean;
+  createdAt: string;
+}
+
+/** Full record, only from GET /api/admin/users/:id/pii. */
+export interface AdminUserPii extends AdminUserSummary {
+  realName: string;
+  usn: string | null;
+  phone: string;
+  email: string;
+  rejectionReason: string | null;
+}
+
+export interface Paginated<T> {
+  items: T[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
+export type ModerationAction = 'timeout' | 'restrict';
+
+export interface WarningItem {
+  id: string;
+  userId: string;
+  postSnippet: string;
+  action: ModerationAction;
+  strikesAfter: number;
+  createdAt: string;
+}
+
+/** Result of recordOffence(): the post is always blocked; this says what happened to the user. */
+export interface OffenceResult {
+  blocked: true;
+  action: ModerationAction;
+  strikes: number;
+  /** ISO date the timeout or restriction ends. */
+  until: string;
+}
+
+export type ApiErrorCode =
+  | 'VALIDATION_ERROR'
+  | 'UNAUTHENTICATED'
+  | 'FORBIDDEN'
+  | 'NOT_FOUND'
+  | 'CONFLICT'
+  | 'ACCOUNT_PENDING'
+  | 'ACCOUNT_REJECTED'
+  | 'INVALID_CREDENTIALS'
+  | 'EMAIL_RULE'
+  | 'ID_CARD_INVALID'
+  | 'AI_GENERATED_ID'
+  | 'TIMEOUT'
+  | 'RESTRICTED'
+  | 'PROFANITY_BLOCKED'
+  | 'RATE_LIMITED'
+  | 'INTERNAL';
+
+export interface ApiError {
+  error: { code: ApiErrorCode; message: string; details?: unknown };
+}

@@ -1,16 +1,20 @@
-import { Schema, model, type InferSchemaType } from 'mongoose';
+import { Schema, model, type InferSchemaType, type Types } from 'mongoose';
 
-// Owned by Part A: one record per moderation offence.
+/** One row per blocked post, for the admin Restrictions tab. */
 const warningSchema = new Schema(
   {
-    user: { type: Schema.Types.ObjectId, ref: 'User', required: true },
-    postSnippet: { type: String, required: true, maxlength: 300 },
-    action: { type: String, enum: ['block', 'timeout', 'restrict'], required: true },
+    user: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    /** Short excerpt of the blocked text, for admin context only. */
+    postSnippet: { type: String, required: true, maxlength: 200 },
+    action: { type: String, enum: ['timeout', 'restrict'], required: true },
+    strikesAfter: { type: Number, required: true },
   },
   { timestamps: { createdAt: true, updatedAt: false } },
 );
 
-warningSchema.index({ user: 1, createdAt: -1 });
+export type WarningFields = InferSchemaType<typeof warningSchema> & {
+  _id: Types.ObjectId;
+  createdAt: Date;
+};
 
-export type WarningFields = InferSchemaType<typeof warningSchema>;
-export const Warning = model('Warning', warningSchema);
+export const Warning = model<WarningFields>('Warning', warningSchema);

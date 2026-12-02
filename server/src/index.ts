@@ -1,16 +1,27 @@
-import { createApp } from './app';
-import { env } from './config/env';
-import { connectDb, disconnectDb } from './db';
+import mongoose from 'mongoose';
+import { createApp } from './app.js';
+import { loadEnv, toAppConfig } from './config/env.js';
+import { aiImageCheckerFromEnv } from './services/aiImageCheck.js';
+import { gridFsIdCardStore } from './services/idCardStore.js';
 
-await connectDb();
-const server = createApp().listen(env.PORT, () => {
-  console.log(`BIT HUB API listening on http://localhost:${env.PORT}`);
-});
+async function main() {
+  const env = loadEnv();
+  await mongoose.connect(env.MONGODB_URI);
+  console.log('Connected to MongoDB');
 
-async function shutdown() {
-  server.close();
-  await disconnectDb();
-  process.exit(0);
+  const app = createApp({
+    config: toAppConfig(env),
+    aiChecker: aiImageCheckerFromEnv(env),
+    idCards: gridFsIdCardStore(),
+  });
+  app.listen(env.PORT, () => {
+    console.log(
+      `BIT HUB API listening on http://localhost:${env.PORT} (AI check: ${env.AI_CHECK_PROVIDER})`,
+    );
+  });
 }
-process.on('SIGINT', shutdown);
-process.on('SIGTERM', shutdown);
+
+main().catch((err) => {
+  console.error(err instanceof Error ? err.message : err);
+  process.exit(1);
+});
