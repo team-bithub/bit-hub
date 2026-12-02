@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { Link, MemoryRouter, Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MeUser, Role, ThreadSummary, ThreadWithAnswers } from '@bithub/shared';
 import { AuthProvider } from '../auth/AuthContext';
@@ -169,6 +169,41 @@ describe('BoardsPage', () => {
   });
 });
 
+describe('BoardsPage URL handling', () => {
+  it('ignores a board in the URL that the role cannot read, instead of showing an error', async () => {
+    mockGet(me('student'), { '/threads': page, '/sponsor': { sponsor: null } });
+    renderAt('/boards?tag=teachers');
+    expect(await screen.findByText(summary.title)).toBeInTheDocument();
+    expect(get).toHaveBeenCalledWith('/threads', {
+      params: { tag: undefined, q: undefined, page: 1 },
+    });
+    expect(screen.getByRole('button', { name: 'All boards' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('keeps the search box in step with the URL (e.g. after Back or a link)', async () => {
+    mockGet(me('student'), { '/threads': page, '/sponsor': { sponsor: null } });
+    tokenStore.set('jwt');
+    render(
+      <AuthProvider>
+        <MemoryRouter initialEntries={['/boards?q=hostel']}>
+          <Link to="/boards?q=exam">exam search</Link>
+          <Routes>
+            <Route path="/boards" element={<BoardsPage />} />
+          </Routes>
+        </MemoryRouter>
+      </AuthProvider>,
+    );
+    const box = await screen.findByRole('searchbox', { name: 'Search questions' });
+    expect(box).toHaveValue('hostel');
+    await userEvent.setup().click(screen.getByRole('link', { name: 'exam search' }));
+    expect(box).toHaveValue('exam');
+  });
+});
+
 describe('ThreadPage', () => {
   it('shows the question with role badges and answers', async () => {
     mockGet(me('student'), { [`/threads/${ID}`]: detail });
@@ -250,6 +285,19 @@ describe('ThreadPage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('blocked for offensive language');
     // The user's standing is reloaded so the timeout shows straight away.
     expect(get.mock.calls.filter(([url]) => url === '/auth/me').length).toBeGreaterThan(1);
+  });
+
+  it('does not offer voting on your own question or answer (the server refuses it)', async () => {
+    // Signed in as the question's author (u2); the answer is by someone else (u3).
+    mockGet(me('student', { id: 'u2' }), { [`/threads/${ID}`]: detail });
+    renderAt(`/boards/${ID}`);
+    await screen.findByRole('heading', { name: summary.title });
+
+    for (const name of ['Upvote question', 'Downvote question']) {
+      expect(screen.getByRole('button', { name })).toBeDisabled();
+    }
+    expect(screen.getByRole('button', { name: 'Upvote answer' })).toBeEnabled();
+    expect(screen.getByText(/can't vote on your own/i)).toBeInTheDocument();
   });
 
   it('explains a question the user cannot see', async () => {
