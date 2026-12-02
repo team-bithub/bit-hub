@@ -11,7 +11,7 @@ export interface TabLink {
 /** Route-backed tabs: each tab is a link, so tabs are bookmarkable and work with Back. */
 export function TabNav({ tabs, label }: { tabs: TabLink[]; label: string }) {
   return (
-    <nav aria-label={label} className="-mb-px flex gap-1 overflow-x-auto border-b border-ink-200">
+    <nav aria-label={label} className="flex gap-1 overflow-x-auto border-b border-ink-200">
       {tabs.map((t) => (
         <NavLink
           key={t.to}
