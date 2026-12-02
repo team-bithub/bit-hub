@@ -112,6 +112,20 @@ export type CreateEventInput = z.infer<typeof createEventSchema>;
 /** upcoming: registration not open yet; open: register now; closed: registration over. */
 export type EventStatus = 'upcoming' | 'open' | 'closed';
 
+/**
+ * Registration is open from startDate to endDate, both inclusive. Shared so the server enforces,
+ * and the events page shows, the same rule.
+ */
+export function eventStatusAt(
+  startDate: Date | string,
+  endDate: Date | string,
+  now: number = Date.now(),
+): EventStatus {
+  if (now < new Date(startDate).getTime()) return 'upcoming';
+  if (now > new Date(endDate).getTime()) return 'closed';
+  return 'open';
+}
+
 export interface EventView {
   id: string;
   title: string;
