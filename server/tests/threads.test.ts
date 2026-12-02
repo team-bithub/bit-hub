@@ -73,6 +73,30 @@ describe('threads', () => {
     await post(teacher.auth, '/api/threads', { ...question, tag: 'students' }).expect(403);
   });
 
+  it('lets alumni read and answer students-only threads, but not start them', async () => {
+    const student = await createUser('student');
+    const alumnus = await createUser('alumni');
+    const teacher = await createUser('teacher');
+    const placement = {
+      title: 'Placement prep for Infosys?',
+      body: 'What did the interview cover?',
+    };
+    const t = await post(student.auth, '/api/threads', { ...placement, tag: 'students' }).expect(
+      201,
+    );
+
+    const list = await get(alumnus.auth, '/api/threads?tag=students').expect(200);
+    expect(list.body.total).toBe(1);
+    await get(alumnus.auth, `/api/threads/${t.body.id}`).expect(200);
+    await post(alumnus.auth, `/api/threads/${t.body.id}/answers`, {
+      body: 'Aptitude, then a DSA round.',
+    }).expect(201);
+
+    await post(alumnus.auth, '/api/threads', { ...placement, tag: 'students' }).expect(403);
+    // The students board is still hidden from teachers.
+    await get(teacher.auth, `/api/threads/${t.body.id}`).expect(404);
+  });
+
   it('adds answers and keeps answerCount in step', async () => {
     const student = await createUser('student');
     const alumnus = await createUser('alumni');

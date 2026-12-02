@@ -27,7 +27,7 @@ import {
   verifyJwt,
 } from '../middleware/index.js';
 import { Answer, Thread, Vote } from '../models/index.js';
-import { canAccess, visibleTags } from '../services/audience.js';
+import { canAccess, canPostThread, visibleTags } from '../services/audience.js';
 import { HttpError, notFound } from '../utils/HttpError.js';
 
 // Only these author fields are ever loaded for posts, so PII cannot reach a response.
@@ -109,7 +109,7 @@ async function findVisibleThread(id: unknown, role: Role): Promise<ThreadRow> {
 /** POST /api/threads: the user's role must be allowed to post on the chosen board. */
 const requireBoardAccess: RequestHandler = (req, _res, next) => {
   const { tag } = req.body as CreateThreadInput;
-  if (!canAccess(currentUser(req).role as Role, tag)) {
+  if (!canPostThread(currentUser(req).role as Role, tag)) {
     throw new HttpError(403, 'FORBIDDEN', 'You cannot post on this board');
   }
   next();
