@@ -7,6 +7,7 @@ import type { IdCardStore } from './services/idCardStore.js';
 import { authRouter } from './routes/auth.js';
 import { adminUsersRouter } from './routes/admin.js';
 import { threadsRouter } from './routes/threads.js';
+import { votesRouter } from './routes/votes.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 
 /** Everything the app needs from outside, so tests can swap in fakes. */
@@ -30,7 +31,8 @@ export function createApp(deps: AppDeps): Express {
   app.use('/api/auth', authRouter(deps));
   app.use('/api/admin', adminUsersRouter(deps));
   app.use('/api/threads', threadsRouter(deps));
-  // Part B mounts /api/votes, /api/events, /api/sponsor and its /api/admin routes here.
+  app.use('/api/votes', votesRouter(deps));
+  // Part B mounts /api/events, /api/sponsor and its /api/admin routes here.
 
   app.use(notFoundHandler);
   app.use(errorHandler);

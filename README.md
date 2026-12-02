@@ -87,3 +87,19 @@ router.post('/events', auth, requireRole('admin'), handler);
 - **AI check:** Sightengine `genai` model (`AI_CHECK_PROVIDER=sightengine`), or `mock` in development (refused in production). A score over 90 rejects the sign-up. If the API is down, the score is stored as `null` and the admin decides.
 - **Password hashing:** `bcryptjs` (same bcrypt algorithm, pure JS, so no native build on Windows).
 - A rejected applicant can register again with the same e-mail/USN; the old record is replaced.
+
+## Part B API (community content and events)
+
+All routes need `Authorization: Bearer <token>`. Types and zod schemas are in `shared/src/content.ts`.
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/api/threads` | `?tag=all\|students\|teachers&q=&page=` newest first, only boards your role may see |
+| POST | `/api/threads` | `{ title, body, tag }` — profanity-filtered, blocked during a timeout/restriction |
+| GET | `/api/threads/:id` | `{ thread, answers }`, best answers first, with your own `myVote` on each |
+| POST | `/api/threads/:id/answers` | `{ body }` — profanity-filtered |
+| POST | `/api/votes` | `{ targetType: "thread"\|"answer", targetId, value: 1\|-1\|0 }` → `{ score, myVote }`. `0` removes your vote |
+
+### Rules
+- **Boards:** students see `all` + `students`, teachers see `all` + `teachers`, alumni see `all`, admins see everything. A thread on a board you can't see returns 404.
+- **Votes:** one per user per post (unique index); changing a vote moves the cached score by the difference with `$inc`, so concurrent clicks stay consistent. Who voted is never returned. You can't vote on your own post.
