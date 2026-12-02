@@ -3,15 +3,17 @@
   "private": true,
   "workspaces": [
     "shared",
-    "server"
+    "server",
+    "client"
   ],
   "scripts": {
-    "build": "npm run build -w shared && npm run build -w server",
+    "build": "npm run build -w shared && npm run build -w server && npm run build -w client",
     "dev:server": "npm run build -w shared && npm run dev -w server",
-    "test": "npm run build -w shared && npm run test -w server",
-    "typecheck": "npm run build -w shared && npm run typecheck -w server",
+    "test": "npm run build -w shared && npm run test -w server && npm run test -w client",
+    "typecheck": "npm run build -w shared && npm run typecheck -w server && npm run typecheck -w client",
     "seed": "npm run build -w shared && npm run seed -w server",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "dev:client": "npm run build -w shared && npm run dev -w client"
   },
   "devDependencies": {
     "prettier": "^3.3.0",

@@ -1,5 +1,5 @@
 import { Router, type Request } from 'express';
-import { isValidObjectId, type QueryFilter } from 'mongoose';
+import { isValidObjectId, type QueryFilter, type Types } from 'mongoose';
 import { z } from 'zod';
 import {
   approveSchema,
@@ -158,9 +158,15 @@ export function adminUsersRouter({ config, idCards }: AppDeps): Router {
         limit: z.coerce.number().int().min(1).max(200).default(50),
       })
       .parse(req.query);
+    // Populate only the public identity, so the Restrictions tab can show who posted.
     const warnings = await Warning.find(userId ? { user: userId } : {})
       .sort({ createdAt: -1 })
-      .limit(limit);
+      .limit(limit)
+      .populate<{ user: { _id: Types.ObjectId; displayName: string; role: string } | null }>(
+        'user',
+        'displayName role',
+      )
+      .lean();
     res.json({ items: warnings.map(toWarningItem) });
   });
 

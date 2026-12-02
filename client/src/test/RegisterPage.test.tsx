@@ -1,0 +1,142 @@
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router';
+import { describe, expect, it, vi } from 'vitest';
+import { api, ApiRequestError } from '../lib/api';
+import { RegisterPage } from '../pages/RegisterPage';
+
+vi.mock('../lib/api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../lib/api')>();
+  return { ...actual, api: { get: vi.fn(), post: vi.fn() } };
+});
+const post = vi.mocked(api.post);
+
+const png = () =>
+  new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], 'id.png', { type: 'image/png' });
+
+function renderPage() {
+  render(
+    <MemoryRouter>
+      <RegisterPage />
+    </MemoryRouter>,
+  );
+  return userEvent.setup();
+}
+
+/** Picks a role, fills the details step with valid values, and moves to the ID card step. */
+async function fillDetails(user: ReturnType<typeof userEvent.setup>, role = 'Student') {
+  await user.click(screen.getByRole('radio', { name: new RegExp(role) }));
+  await user.click(screen.getByRole('button', { name: 'Continue' }));
+  await user.type(screen.getByLabelText(/Full name/), 'Atul Krishna');
+  if (role !== 'Teacher') await user.type(screen.getByLabelText(/^USN/), '1bi24is029');
+  if (role !== 'Student')
+    await user.type(screen.getByLabelText(/e-mail/i), 'deeksha@bit-bangalore.edu.in');
+  await user.type(screen.getByLabelText('Mobile number'), '9876543210');
+  await user.type(screen.getByLabelText('Display name'), 'atul_k');
+  await user.type(screen.getByLabelText('Password'), 'Secret123');
+  await user.click(screen.getByRole('button', { name: 'Continue' }));
+}
+
+describe('RegisterPage', () => {
+  // vitest.config.ts restoreMocks resets `post` between tests; no manual reset needed.
+
+  it('validates the details step with the shared schema before moving on', async () => {
+    const user = renderPage();
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    await user.type(screen.getByLabelText(/^USN/), 'abc');
+    await user.type(screen.getByLabelText('Mobile number'), '123');
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+
+    expect(screen.getByText('USN must look like 1BI24IS027')).toBeInTheDocument();
+    expect(screen.getByText('Enter a 10-digit mobile number')).toBeInTheDocument();
+    expect(screen.queryByText('College ID card')).not.toBeInTheDocument();
+  });
+
+  it('fills a student e-mail in from the USN', async () => {
+    const user = renderPage();
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    await user.type(screen.getByLabelText(/^USN/), '1BI24IS029');
+    expect(screen.getByLabelText('College e-mail')).toHaveValue('1bi24is029@bit-bangalore.edu.in');
+  });
+
+  it('submits every field and the ID card as multipart form data', async () => {
+    post.mockResolvedValue({ data: {} });
+    const user = renderPage();
+    await fillDetails(user);
+    await user.upload(screen.getByLabelText(/Choose a photo/), png());
+    await user.click(screen.getByRole('button', { name: 'Submit for review' }));
+
+    expect(post).toHaveBeenCalledWith('/auth/register', expect.any(FormData));
+    const form = post.mock.calls[0]![1] as FormData;
+    expect(Object.fromEntries([...form.entries()].filter(([k]) => k !== 'idCard'))).toEqual({
+      role: 'student',
+      realName: 'Atul Krishna',
+      usn: '1bi24is029',
+      phone: '9876543210',
+      email: '1bi24is029@bit-bangalore.edu.in',
+      displayName: 'atul_k',
+      password: 'Secret123',
+    });
+    expect(form.get('idCard')).toBeInstanceOf(File);
+    expect(await screen.findByText('Registration received')).toBeInTheDocument();
+  });
+
+  it('does not send a USN for teachers', async () => {
+    post.mockResolvedValue({ data: {} });
+    const user = renderPage();
+    await fillDetails(user, 'Teacher');
+    await user.upload(screen.getByLabelText(/Choose a photo/), png());
+    await user.click(screen.getByRole('button', { name: 'Submit for review' }));
+    const form = post.mock.calls[0]![1] as FormData;
+    expect(form.has('usn')).toBe(false);
+    expect(form.get('email')).toBe('deeksha@bit-bangalore.edu.in');
+  });
+
+  it('sends a duplicate USN back to the details step, on the USN field', async () => {
+    post.mockImplementation(async () => {
+      throw new ApiRequestError(409, 'CONFLICT', 'That e-mail and USN is already registered', {
+        fields: ['e-mail', 'USN'],
+      });
+    });
+    const user = renderPage();
+    await fillDetails(user);
+    await user.upload(screen.getByLabelText(/Choose a photo/), png());
+    await user.click(screen.getByRole('button', { name: 'Submit for review' }));
+
+    expect(await screen.findByText('This USN is already registered')).toBeInTheDocument();
+    expect(screen.getByLabelText(/^USN/)).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('keeps an AI-rejected ID card on the ID card step', async () => {
+    post.mockImplementation(async () => {
+      throw new ApiRequestError(
+        400,
+        'AI_GENERATED_ID',
+        'Your ID card image looks AI-generated or edited.',
+      );
+    });
+    const user = renderPage();
+    await fillDetails(user);
+    await user.upload(screen.getByLabelText(/Choose a photo/), png());
+    await user.click(screen.getByRole('button', { name: 'Submit for review' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('looks AI-generated');
+    expect(screen.getByRole('button', { name: 'Submit for review' })).toBeInTheDocument();
+  });
+
+  it('refuses files that are not images before uploading anything', async () => {
+    const user = userEvent.setup({ applyAccept: false });
+    render(
+      <MemoryRouter>
+        <RegisterPage />
+      </MemoryRouter>,
+    );
+    await fillDetails(user);
+    await user.upload(
+      screen.getByLabelText(/Choose a photo/),
+      new File(['%PDF'], 'id.pdf', { type: 'application/pdf' }),
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent('Use a JPEG, PNG or WebP photo');
+    expect(post).not.toHaveBeenCalled();
+  });
+});

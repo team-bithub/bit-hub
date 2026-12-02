@@ -58,6 +58,8 @@ export type ModerationAction = 'timeout' | 'restrict';
 export interface WarningItem {
   id: string;
   userId: string;
+  /** The author's public identity, or null if the account was deleted. */
+  user: PublicUser | null;
   postSnippet: string;
   action: ModerationAction;
   strikesAfter: number;
