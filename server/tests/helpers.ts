@@ -1,8 +1,8 @@
+import { randomUUID } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import mongoose from 'mongoose';
-import { MongoMemoryServer } from 'mongodb-memory-server';
 import request from 'supertest';
-import { afterAll, afterEach, beforeAll } from 'vitest';
+import { afterAll, afterEach, beforeAll, inject } from 'vitest';
 import type { Role, UserStatus } from '@bithub/shared';
 import { createApp } from '../src/app.js';
 import type { AppConfig } from '../src/config/env.js';
@@ -21,12 +21,14 @@ export const config: AppConfig = {
   rateLimit: false,
 };
 
-/** Starts an in-memory MongoDB for the test file and wipes it between tests. */
+/**
+ * Connects this test file to its own database on the shared in-memory MongoDB started by
+ * globalSetup.ts, wipes it between tests, and drops it at the end. Files run in parallel, each
+ * in its own database, so they never see each other's data.
+ */
 export function useTestDb() {
-  let mongod: MongoMemoryServer;
   beforeAll(async () => {
-    mongod = await MongoMemoryServer.create();
-    await mongoose.connect(mongod.getUri());
+    await mongoose.connect(inject('mongoUri'), { dbName: `test_${randomUUID()}` });
     await User.syncIndexes();
   });
   afterEach(async () => {
@@ -34,8 +36,8 @@ export function useTestDb() {
     for (const c of await db.collections()) await c.deleteMany({});
   });
   afterAll(async () => {
+    await mongoose.connection.dropDatabase();
     await mongoose.disconnect();
-    await mongod?.stop();
   });
 }
 
