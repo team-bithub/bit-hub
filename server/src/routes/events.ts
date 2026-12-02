@@ -4,7 +4,9 @@ import { z } from 'zod';
 import {
   createEventSchema,
   eventStatusAt,
+  EVENT_PAGE,
   type CreateEventInput,
+  type EventList,
   type EventStatus,
   type EventView,
 } from '@bithub/shared';
@@ -69,7 +71,11 @@ async function toViews(events: EventRow[], userId: Types.ObjectId): Promise<Even
 
 const listQuery = z.object({
   status: z.enum(['upcoming', 'open', 'closed']).optional(),
+  page: z.coerce.number().int().min(1).max(10_000).default(1),
 });
+
+/** How many events of one status a page holds. Past events page in smaller steps. */
+const pageSize = (s: EventStatus) => (s === 'closed' ? EVENT_PAGE.PAST : EVENT_PAGE.CURRENT);
 
 /** Part B events: /api/events. Any signed-in member can browse and register. */
 export function eventsRouter({ config }: AppDeps): Router {
@@ -79,32 +85,45 @@ export function eventsRouter({ config }: AppDeps): Router {
   // GET /api/events?status=upcoming|open|closed
   // Open and upcoming events soonest first; closed events most recent first.
   router.get('/', async (req, res) => {
-    const { status } = listQuery.parse(req.query);
+    const { status, page } = listQuery.parse(req.query);
     const now = new Date();
-    const query = (s: EventStatus, limit: number) => {
+    // One extra row tells us whether another page exists.
+    const query = async (s: EventStatus, pageNo: number) => {
       const filter =
         s === 'upcoming'
           ? { startDate: { $gt: now } }
           : s === 'open'
             ? { startDate: { $lte: now }, endDate: { $gte: now } }
             : { endDate: { $lt: now } };
-      const sort: Record<string, 1 | -1> = s === 'closed' ? { endDate: -1 } : { startDate: 1 };
-      return Event.find(filter, 'title description startDate endDate')
+      const sort: Record<string, 1 | -1> =
+        s === 'closed' ? { endDate: -1, _id: -1 } : { startDate: 1, _id: 1 };
+      const size = pageSize(s);
+      const rows = await Event.find(filter, 'title description startDate endDate')
         .sort(sort)
-        .limit(limit)
+        .skip((pageNo - 1) * size)
+        .limit(size + 1)
         .lean<EventRow[]>();
+      return { rows: rows.slice(0, size), hasMore: rows.length > size };
     };
 
-    // Unfiltered: each status gets its own query and limit, open first, then upcoming, then the
-    // most recent past events. (One query sorted by startDate and cut at 100 dropped the newest
-    // events once there were more than 100.)
-    const events = status
-      ? await query(status, 100)
-      : (
-          await Promise.all([query('open', 100), query('upcoming', 100), query('closed', 30)])
-        ).flat();
-    const views = await toViews(events, currentUser(req)._id);
-    res.json({ items: views });
+    let events: EventRow[];
+    let hasMore: boolean;
+    if (status) {
+      ({ rows: events, hasMore } = await query(status, page));
+    } else {
+      // Unfiltered: each status gets its own query, open first, then upcoming, then the most
+      // recent past events. hasMore says older past events exist (?status=closed&page=2).
+      // (One query sorted by startDate and cut at 100 dropped the newest events.)
+      const [open, upcoming, closed] = await Promise.all([
+        query('open', 1),
+        query('upcoming', 1),
+        query('closed', 1),
+      ]);
+      events = [...open.rows, ...upcoming.rows, ...closed.rows];
+      hasMore = closed.hasMore;
+    }
+    const body: EventList = { items: await toViews(events, currentUser(req)._id), hasMore };
+    res.json(body);
   });
 
   // GET /api/events/:id

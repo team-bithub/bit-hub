@@ -193,6 +193,34 @@ describe('events list at scale', () => {
     expect(past.length).toBeGreaterThan(0);
     const ends = past.map((e) => new Date(e.endDate).getTime());
     expect(ends).toEqual([...ends].sort((x, y) => y - x));
+    expect(past).toHaveLength(30);
+    expect(res.body.hasMore).toBe(true);
+  });
+
+  it('pages through every past event, newest first, with no gaps or repeats', async () => {
+    const admin = await createUser('admin');
+    await Event.insertMany(
+      Array.from({ length: 65 }, (_, i) => ({
+        title: `Past event ${i}`,
+        description: 'An event that has already happened.',
+        startDate: new Date(Date.now() - (300 - i) * DAY),
+        endDate: new Date(Date.now() - (299 - i) * DAY),
+        createdBy: admin.user._id,
+      })),
+    );
+    const titles: string[] = [];
+    const more: boolean[] = [];
+    for (const page of [1, 2, 3]) {
+      const res = await get(admin.auth, `/api/events?status=closed&page=${page}`).expect(200);
+      titles.push(...res.body.items.map((e: { title: string }) => e.title));
+      more.push(res.body.hasMore);
+    }
+    expect(more).toEqual([true, true, false]);
+    expect(titles).toHaveLength(65);
+    expect(new Set(titles).size).toBe(65);
+    expect(titles[0]).toBe('Past event 64');
+    expect(titles[64]).toBe('Past event 0');
+    expect((await get(admin.auth, '/api/events?status=closed&page=0')).status).toBe(400);
   });
 });
 

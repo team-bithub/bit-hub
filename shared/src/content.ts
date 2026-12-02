@@ -138,6 +138,19 @@ export interface EventView {
   registered: boolean;
 }
 
+/** Page sizes for GET /api/events: open and upcoming events per page, and past events per page. */
+export const EVENT_PAGE = { CURRENT: 100, PAST: 30 } as const;
+
+/**
+ * GET /api/events. Unfiltered: open, then upcoming, then the most recent past events, and
+ * hasMore says older past events exist (fetch ?status=closed&page=2 onwards). With ?status=:
+ * one page of that status, and hasMore says another page exists.
+ */
+export interface EventList {
+  items: EventView[];
+  hasMore: boolean;
+}
+
 /** GET /api/admin/events/:id/stats: live registration numbers for admins. */
 export interface EventStats {
   eventId: string;

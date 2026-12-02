@@ -89,7 +89,7 @@ All routes need a signed-in, active user (`Authorization: Bearer <token>`). Type
 | GET | `/api/threads/:id` | `{ thread, answers }`: answers best first, with the user's own vote (`myVote`). 404 if hidden from the user's role |
 | POST | `/api/threads/:id/answers` | `{ body (2-5000) }`. 404 if the thread is hidden or missing |
 | POST | `/api/votes` | `{ targetType: "thread"\|"answer", targetId, value: 1\|-1\|0 }` → `{ targetType, targetId, score, myVote }`. `0` removes your vote. 404 for a post you cannot see, 403 on your own post |
-| GET | `/api/events?status=` | `{ items }`: open first, then upcoming, then closed (or filter by `upcoming`/`open`/`closed`). Each has `status`, `registrationCount` and your own `registered` |
+| GET | `/api/events?status=&page=` | `{ items, hasMore }`: open first, then upcoming, then the 30 most recent past events (`hasMore`: older ones exist). With `status=upcoming`/`open`/`closed`, one page of that status (past: 30 per page, newest first). Each has `status`, `registrationCount` and your own `registered` |
 | GET | `/api/events/:id` | One event, same shape |
 | POST | `/api/events` | **Admin.** `{ title (3-150), description (10-5000), startDate, endDate }` (ISO dates; end after start) |
 | POST | `/api/events/:id/register` | One-click registration. 409 `REGISTRATION_CLOSED` outside the window, 409 `CONFLICT` if already registered |
