@@ -37,7 +37,8 @@ export function usePostingBlock(user: MeUser | null): string | null {
     // setTimeout caps at ~24.8 days; re-check at least daily for long restrictions.
     const id = setTimeout(() => setNow(Date.now()), Math.min(next - Date.now() + 500, 86_400_000));
     return () => clearTimeout(id);
-  }, [next]);
+    // `now` too: after a capped (daily) re-check `next` is unchanged, and the timer must re-arm.
+  }, [next, now]);
 
   return block;
 }
