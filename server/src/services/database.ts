@@ -22,7 +22,8 @@ export async function connectDatabase(env: Env): Promise<DatabaseConnection> {
   }
   // Dev dependency, loaded only here, so production installs never need it.
   const { MongoMemoryServer } = await import('mongodb-memory-server');
-  const server = await MongoMemoryServer.create();
+  // Generous launch timeout: the default 10 s fails on a busy machine (same as tests/globalSetup.ts).
+  const server = await MongoMemoryServer.create({ instance: { launchTimeout: 60_000 } });
   await mongoose.connect(server.getUri());
   return {
     inMemory: true,

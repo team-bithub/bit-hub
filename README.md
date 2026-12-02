@@ -39,7 +39,7 @@ Data is lost when the server stops, and the demo accounts are recreated on every
 
 | Path | What |
 |---|---|
-| `client/src/App.tsx` | Route map. `<Placeholder owner=...>` marks pages still to build and who owns them |
+| `client/src/App.tsx` | Route map |
 | `client/src/lib/api.ts` | Axios instance (`/api`, token attached). Failed calls throw `ApiRequestError` with the server's `code`, `message` and `details` |
 | `client/src/auth/` | `AuthProvider` / `useAuth()` (token in localStorage, user from `/auth/me`), `RequireAuth` (optionally by role) |
 | `client/src/components/ui/` | Shared building blocks: `Button`, `Input`, `Select`, `Card`, `SectionHeader`, `RoleBadge`, `Alert`, `Spinner`, `TabNav` |
@@ -48,6 +48,10 @@ Data is lost when the server stops, and the demo accounts are recreated on every
 | `client/src/pages/LoginPage.tsx`, `RegisterPage.tsx` | Sign-in (explains pending/rejected accounts) and the 3-step sign-up: role → details (validated with the shared zod schema) → ID card |
 | `client/src/pages/admin/ApprovalsTab.tsx` | Sign-up queue: ID card next to the real details, AI score, approve (optionally as another role) or reject with a reason |
 | `client/src/pages/admin/UsersTab.tsx`, `RestrictionsTab.tsx` | Member search with inline role changes; restricted members (lift/extend) and the blocked-post log |
+| `client/src/pages/boards/` | `/boards` (list, board filter, search, ask form) and `/boards/:id` (answers, voting); `parts.tsx` has `VoteControl` and the sponsored strip |
+| `client/src/pages/events/EventsPage.tsx` | `/events`: open / coming up / past, one-click register and cancel |
+| `client/src/pages/admin/EventsTab.tsx`, `SponsorTab.tsx` | Create and delete events with live registration stats; edit the sponsored strip with a preview |
+| `client/src/lib/posting.ts` | `usePostingBlock()` and error messages for timeouts, restrictions and blocked posts |
 | `client/src/test/` | Vitest + Testing Library (`npm run test -w client`) |
 
 Colours come from the `ink` (text/surfaces) and `accent` (actions) tokens in `client/src/index.css`; role colours live only in `RoleBadge`.

@@ -2,7 +2,6 @@ import { Ban, CalendarDays, Megaphone, UserCheck, Users } from 'lucide-react';
 import { Outlet } from 'react-router';
 import { TabNav, type TabLink } from '../../components/ui/Tabs';
 
-// Part A owns Users / Approvals / Restrictions; Part B owns Events / Sponsor (PLAN.md).
 const TABS: TabLink[] = [
   {
     to: '/admin/approvals',
@@ -26,7 +25,7 @@ export function AdminLayout() {
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Admin</h1>
         <p className="mt-1 text-sm text-ink-500">
-          Verify members, manage users and keep the boards civil.
+          Verify members, manage users, keep the boards civil and run events.
         </p>
       </div>
       <TabNav tabs={TABS} label="Admin sections" />

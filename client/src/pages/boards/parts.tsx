@@ -114,28 +114,22 @@ export function VoteControl({
   );
 }
 
-/** The admin-managed sponsored strip at the top of the boards. Shows nothing if none is active. */
-export function SponsorStrip() {
-  const { data } = useApi(
-    () => api.get<{ sponsor: SponsorView | null }>('/sponsor').then((r) => r.data.sponsor),
-    [],
-  );
-  if (!data?.active) return null;
-
+/** The sponsored strip itself. Used on the boards and as the live preview in Admin › Sponsor. */
+export function SponsorBanner({ sponsor }: { sponsor: Pick<SponsorView, 'text' | 'link'> }) {
   const content = (
     <>
       <Megaphone className="size-4 shrink-0 text-accent-600" aria-hidden />
-      <span className="flex-1">{data.text}</span>
+      <span className="flex-1 break-words">{sponsor.text}</span>
       <span className="text-xs text-ink-500">Sponsored</span>
-      {data.link && <ExternalLink className="size-4 shrink-0" aria-hidden />}
+      {sponsor.link && <ExternalLink className="size-4 shrink-0" aria-hidden />}
     </>
   );
   const className =
     'flex items-center gap-3 rounded-lg bg-accent-50 px-4 py-2.5 text-sm text-ink-900 ring-1 ring-inset ring-accent-100';
 
-  return data.link ? (
+  return sponsor.link ? (
     <a
-      href={data.link}
+      href={sponsor.link}
       target="_blank"
       rel="noopener noreferrer sponsored"
       className={cx(className, 'hover:bg-accent-100/70')}
@@ -145,4 +139,13 @@ export function SponsorStrip() {
   ) : (
     <aside className={className}>{content}</aside>
   );
+}
+
+/** The admin-managed sponsored strip at the top of the boards. Shows nothing if none is active. */
+export function SponsorStrip() {
+  const { data } = useApi(
+    () => api.get<{ sponsor: SponsorView | null }>('/sponsor').then((r) => r.data.sponsor),
+    [],
+  );
+  return data?.active ? <SponsorBanner sponsor={data} /> : null;
 }
