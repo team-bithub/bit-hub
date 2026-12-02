@@ -8,6 +8,22 @@ export const VOTE_TARGETS = ['thread', 'answer'] as const;
 export type VoteTarget = (typeof VOTE_TARGETS)[number];
 export type VoteValue = 1 | -1;
 
+/** POST /api/votes. value 0 removes the user's vote. */
+export const castVoteSchema = z.object({
+  targetType: z.enum(VOTE_TARGETS),
+  targetId: z.string().regex(/^[a-f0-9]{24}$/i, { message: 'Invalid post id' }),
+  value: z.union([z.literal(1), z.literal(-1), z.literal(0)]),
+});
+export type CastVoteInput = z.infer<typeof castVoteSchema>;
+
+/** Response of POST /api/votes: the post's new total and the user's own vote. */
+export interface VoteResult {
+  targetType: VoteTarget;
+  targetId: string;
+  score: number;
+  myVote: VoteValue | 0;
+}
+
 export const CONTENT_LIMITS = {
   THREAD_TITLE_MIN: 5,
   THREAD_TITLE_MAX: 150,
