@@ -180,6 +180,28 @@ describe('Admin › Sponsor', () => {
     expect(screen.getByLabelText('Link (optional)')).toHaveAttribute('aria-invalid', 'true');
   });
 
+  it('previews a link only once it is a valid http(s) URL', async () => {
+    mockGet({ '/admin/sponsor': { sponsor: null } });
+    renderIn(<SponsorTab />);
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText('Text'), 'Click me');
+    const link = screen.getByLabelText('Link (optional)');
+
+    for (const typed of ['javascript:alert(1)', 'https://', 'ieee.org']) {
+      await user.clear(link);
+      await user.type(link, typed);
+      // The text still previews, but nothing clickable.
+      expect(screen.getByText('Click me')).toBeInTheDocument();
+      expect(screen.queryByRole('link'), typed).toBeNull();
+    }
+    await user.clear(link);
+    await user.type(link, 'https://ieee.org');
+    expect(screen.getByRole('link', { name: /Click me/ })).toHaveAttribute(
+      'href',
+      'https://ieee.org',
+    );
+  });
+
   it('can switch the strip off, and Save is only enabled after a change', async () => {
     mockGet({ '/admin/sponsor': { sponsor: saved } });
     put.mockResolvedValue({ data: { sponsor: { ...saved, active: false } } });

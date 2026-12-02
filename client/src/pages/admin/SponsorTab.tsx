@@ -20,6 +20,11 @@ function SponsorForm({ initial }: { initial: SponsorView | null }) {
   const [notice, setNotice] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
+  // Preview a link only once it would pass the same check as Save (http/https only), so the
+  // preview never shows an invalid or javascript: link as clickable.
+  const checkedLink = sponsorSchema.shape.link.safeParse(link.trim() || null);
+  const previewLink = checkedLink.success ? checkedLink.data : null;
+
   const dirty =
     !saved ||
     text !== saved.text ||
@@ -107,9 +112,14 @@ function SponsorForm({ initial }: { initial: SponsorView | null }) {
       <div className="space-y-2">
         <h3 className="text-sm font-medium text-ink-700">Preview</h3>
         {text.trim() ? (
-          <SponsorBanner sponsor={{ text: text.trim(), link: link.trim() || null }} />
+          <SponsorBanner sponsor={{ text: text.trim(), link: previewLink }} />
         ) : (
           <p className="text-sm text-ink-500">Type some text to see the strip.</p>
+        )}
+        {link.trim() && !previewLink && (
+          <p className="text-xs text-ink-500">
+            The link will appear once it is a full http(s) URL.
+          </p>
         )}
         {!active && (
           <p className="text-xs text-ink-500">
