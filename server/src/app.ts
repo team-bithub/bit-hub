@@ -1,0 +1,36 @@
+import express, { type Express } from 'express';
+import cors from 'cors';
+import helmet from 'helmet';
+import type { AppConfig } from './config/env.js';
+import type { AiImageChecker } from './services/aiImageCheck.js';
+import type { IdCardStore } from './services/idCardStore.js';
+import { authRouter } from './routes/auth.js';
+import { adminUsersRouter } from './routes/admin.js';
+import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
+
+/** Everything the app needs from outside, so tests can swap in fakes. */
+export interface AppDeps {
+  config: AppConfig;
+  aiChecker: AiImageChecker;
+  idCards: IdCardStore;
+}
+
+export function createApp(deps: AppDeps): Express {
+  const app = express();
+  app.disable('x-powered-by');
+  app.set('trust proxy', 1); // behind Render's proxy, so rate limiting sees the real client IP
+  app.use(helmet());
+  app.use(cors({ origin: deps.config.clientOrigin }));
+  app.use(express.json({ limit: '100kb' }));
+
+  app.get('/api/health', (_req, res) => {
+    res.json({ ok: true });
+  });
+  app.use('/api/auth', authRouter(deps));
+  app.use('/api/admin', adminUsersRouter(deps));
+  // Part B mounts /api/threads, /api/votes, /api/events, /api/sponsor and its /api/admin routes here.
+
+  app.use(notFoundHandler);
+  app.use(errorHandler);
+  return app;
+}
