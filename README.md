@@ -8,7 +8,7 @@ Verified-only Q&A platform for Bangalore Institute of Technology. See [PLAN.md](
 |---|---|
 | `shared/` | Types, constants and zod schemas used by both server and client (`@bithub/shared`) |
 | `server/` | Express + Mongoose API |
-| `client/` | React app (not scaffolded yet) |
+| `client/` | React + Vite + Tailwind app (`@bithub/client`) |
 
 ## Getting started
 
@@ -19,10 +19,24 @@ npm install
 cp server/.env.example server/.env   # then fill in MONGODB_URI, JWT_SECRET, STAFF_EMAIL_DOMAIN
 npm run seed                         # test accounts: admin, student, teacher, alumni + one pending
 npm run dev:server                   # http://localhost:4000/api/health
+npm run dev:client                   # http://localhost:5173 (second terminal; /api is proxied to :4000)
 npm test                             # first run downloads a MongoDB binary (~750 MB) for the in-memory test DB
 ```
 
 `shared/` is compiled to `shared/dist`; the root scripts rebuild it first. After changing `shared/src`, run `npm run build -w shared` (or any root script).
+
+## Client structure
+
+| Path | What |
+|---|---|
+| `client/src/App.tsx` | Route map. `<Placeholder owner=...>` marks pages still to build and who owns them |
+| `client/src/lib/api.ts` | Axios instance (`/api`, token attached). Failed calls throw `ApiRequestError` with the server's `code`, `message` and `details` |
+| `client/src/auth/` | `AuthProvider` / `useAuth()` (token in localStorage, user from `/auth/me`), `RequireAuth` (optionally by role) |
+| `client/src/components/ui/` | Shared building blocks: `Button`, `Input`, `Select`, `Card`, `SectionHeader`, `RoleBadge`, `Alert`, `Spinner`, `TabNav` |
+| `client/src/layout/` | `AppLayout` (top bar for signed-in pages), `AuthLayout` (login/register) |
+| `client/src/pages/admin/AdminLayout.tsx` | Tabbed `/admin`: Approvals, Users, Restrictions (Part A), Events, Sponsor (Part B) |
+
+Colours come from the `ink` (text/surfaces) and `accent` (actions) tokens in `client/src/index.css`; role colours live only in `RoleBadge`.
 
 ## Part A API (identity, admin, safety)
 
