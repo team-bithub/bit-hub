@@ -9,6 +9,7 @@ import type {
 } from '@bithub/shared';
 import type { UserFields } from '../models/User.js';
 import type { WarningFields } from '../models/Warning.js';
+import type { Types } from 'mongoose';
 
 // Every user object leaving the API goes through one of these, so PII cannot leak by accident.
 
@@ -48,10 +49,17 @@ export function toAdminPii(u: UserFields): AdminUserPii {
   };
 }
 
-export function toWarningItem(w: WarningFields): WarningItem {
+/** Accepts a Warning with `user` populated ('displayName role') or as a bare id. */
+export function toWarningItem(
+  w: Omit<WarningFields, 'user'> & {
+    user: Types.ObjectId | { _id: Types.ObjectId; displayName: string; role: string } | null;
+  },
+): WarningItem {
+  const u = w.user && 'displayName' in w.user ? w.user : null;
   return {
     id: w._id.toString(),
-    userId: w.user.toString(),
+    userId: u ? u._id.toString() : (w.user?.toString() ?? ''),
+    user: u ? { id: u._id.toString(), displayName: u.displayName, role: u.role as Role } : null,
     postSnippet: w.postSnippet,
     action: w.action,
     strikesAfter: w.strikesAfter,

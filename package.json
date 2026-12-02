@@ -9,7 +9,7 @@
   "scripts": {
     "build": "npm run build -w shared && npm run build -w server && npm run build -w client",
     "dev:server": "npm run build -w shared && npm run dev -w server",
-    "test": "npm run build -w shared && npm run test -w server",
+    "test": "npm run build -w shared && npm run test -w server && npm run test -w client",
     "typecheck": "npm run build -w shared && npm run typecheck -w server && npm run typecheck -w client",
     "seed": "npm run build -w shared && npm run seed -w server",
     "format": "prettier --write .",
