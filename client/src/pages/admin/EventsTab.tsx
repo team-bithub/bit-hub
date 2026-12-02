@@ -4,6 +4,7 @@ import {
   createEventSchema,
   EVENT_LIMITS,
   ROLES,
+  type EventList,
   type EventStats,
   type EventView,
 } from '@bithub/shared';
@@ -304,9 +305,43 @@ export function EventsTab() {
   const [creating, setCreating] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const { data, error, loading, reload } = useApi(
-    () => api.get<{ items: EventView[] }>('/events').then((r) => r.data.items),
+    () => api.get<EventList>('/events').then((r) => r.data),
     [],
   );
+  // Past events beyond the first page, loaded on request. Page 1 of past events is in `data`.
+  const [older, setOlder] = useState<{ items: EventView[]; page: number; hasMore: boolean }>();
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const [olderError, setOlderError] = useState<string | null>(null);
+
+  /** Reload the list after a change; older pages are dropped, as their positions moved. */
+  function refresh() {
+    setOlder(undefined);
+    setOlderError(null);
+    void reload();
+  }
+
+  async function loadOlder() {
+    const page = (older?.page ?? 1) + 1;
+    setLoadingOlder(true);
+    setOlderError(null);
+    try {
+      const res = await api.get<EventList>('/events', { params: { status: 'closed', page } });
+      setOlder((o) => ({
+        items: [...(o?.items ?? []), ...res.data.items],
+        page,
+        hasMore: res.data.hasMore,
+      }));
+    } catch (err) {
+      setOlderError(errorMessage(err));
+    } finally {
+      setLoadingOlder(false);
+    }
+  }
+
+  // An event can end between loads and shift page boundaries, so never show one twice.
+  const shown = new Set(data?.items.map((e) => e.id));
+  const events = [...(data?.items ?? []), ...(older?.items ?? []).filter((e) => !shown.has(e.id))];
+  const hasMore = older ? older.hasMore : (data?.hasMore ?? false);
 
   return (
     <section className="space-y-4">
@@ -333,7 +368,7 @@ export function EventsTab() {
           onCreated={() => {
             setCreating(false);
             setNotice('Event created.');
-            void reload();
+            refresh();
           }}
         />
       )}
@@ -342,23 +377,31 @@ export function EventsTab() {
         <Alert tone="error" title={errorMessage(error)} />
       ) : !data && loading ? (
         <PageSpinner />
-      ) : data && data.length === 0 ? (
+      ) : events.length === 0 ? (
         <Card className="p-8 text-center text-sm text-ink-500">No events yet.</Card>
       ) : (
         <Card>
           <ul className="divide-y divide-ink-100">
-            {data?.map((e) => (
+            {events.map((e) => (
               <EventRow
                 key={e.id}
                 event={e}
                 onDeleted={(title) => {
                   setNotice(`Deleted “${title}”.`);
-                  void reload();
+                  refresh();
                 }}
               />
             ))}
           </ul>
         </Card>
+      )}
+      {olderError && <Alert tone="error" title={olderError} />}
+      {data && hasMore && (
+        <div className="flex justify-center">
+          <Button variant="secondary" loading={loadingOlder} onClick={() => void loadOlder()}>
+            Load older events
+          </Button>
+        </div>
       )}
     </section>
   );

@@ -128,6 +128,41 @@ describe('Admin › Events', () => {
     ).toBeInTheDocument();
   });
 
+  it('loads older past events page by page, without repeats', async () => {
+    const past = (n: number): EventView => ({
+      ...event,
+      id: `p${n}`,
+      title: `Past event ${n}`,
+      status: 'closed',
+    });
+    get.mockImplementation(async (url: string, opts?: { params?: unknown }) => {
+      if (url !== '/events') throw new ApiRequestError(404, 'NOT_FOUND', 'Not found');
+      const page = (opts?.params as { page?: number } | undefined)?.page;
+      if (!page) return { data: { items: [event, past(1)], hasMore: true } };
+      // Page 2 repeats p1 (an event ended in between) and has one more page after it.
+      if (page === 2) return { data: { items: [past(1), past(2)], hasMore: true } };
+      return { data: { items: [past(3)], hasMore: false } };
+    });
+    renderIn(<EventsTab />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Load older events' }));
+    expect(get).toHaveBeenLastCalledWith('/events', { params: { status: 'closed', page: 2 } });
+    expect(await screen.findByText('Past event 2')).toBeInTheDocument();
+    expect(screen.getAllByText('Past event 1')).toHaveLength(1);
+
+    await user.click(screen.getByRole('button', { name: 'Load older events' }));
+    expect(get).toHaveBeenLastCalledWith('/events', { params: { status: 'closed', page: 3 } });
+    expect(await screen.findByText('Past event 3')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Load older events' })).toBeNull();
+  });
+
+  it('offers no Load older button when there are no older events', async () => {
+    mockGet({ '/events': { items: [event], hasMore: false } });
+    renderIn(<EventsTab />);
+    await screen.findByText('Hackathon 2026');
+    expect(screen.queryByRole('button', { name: 'Load older events' })).toBeNull();
+  });
+
   it('asks before deleting, then deletes', async () => {
     mockGet({ '/events': { items: [event] } });
     del.mockResolvedValue({ data: undefined });

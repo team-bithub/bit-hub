@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { CalendarDays, CircleCheck, Users } from 'lucide-react';
-import { eventStatusAt, type EventStatus, type EventView } from '@bithub/shared';
+import { eventStatusAt, type EventList, type EventStatus, type EventView } from '@bithub/shared';
 import { useAuth } from '../../auth/AuthContext';
 import { Alert } from '../../components/ui/Alert';
 import { Button } from '../../components/ui/Button';
@@ -193,7 +193,7 @@ export function EventsPage() {
   const { user } = useAuth();
   const blocked = usePostingBlock(user);
   const { data, error, loading } = useApi(
-    () => api.get<{ items: EventView[] }>('/events').then((r) => r.data.items),
+    () => api.get<EventList>('/events').then((r) => r.data.items),
     [],
   );
   // The list lives here so a registration or a closed window can move a card between sections.
