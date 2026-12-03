@@ -174,3 +174,107 @@ describe('profile', () => {
       .expect(404);
   });
 });
+
+describe('profile details and top contributors', () => {
+  const as = (auth: string) => ({
+    get: (path: string) => request(app).get(path).set('Authorization', auth),
+    post: (path: string, body: object) =>
+      request(app).post(path).set('Authorization', auth).send(body),
+    put: (path: string, body: object) =>
+      request(app).put(path).set('Authorization', auth).send(body),
+    patch: (body: object) =>
+      request(app).patch('/api/me/profile').set('Authorization', auth).send(body),
+  });
+
+  it('saves bio, branch, batch and skills, changing only the fields sent', async () => {
+    const me = await createUser('student');
+    await as(me.auth)
+      .patch({
+        bio: 'Third-year ISE, into web dev.',
+        branch: 'Information Science',
+        batch: 2028,
+        skills: ['React', 'DSA', 'react', '  Node  '],
+      })
+      .expect(200);
+    await as(me.auth).patch({ displayName: 'arnav.m' }).expect(200);
+
+    const view = await as(me.auth).get(`/api/users/${me.user.id}`).expect(200);
+    expect(view.body).toMatchObject({
+      user: { displayName: 'arnav.m' },
+      bio: 'Third-year ISE, into web dev.',
+      branch: 'Information Science',
+      batch: 2028,
+      skills: ['React', 'DSA', 'Node'],
+      acceptedAnswers: 0,
+      recentAnswers: [],
+    });
+
+    // Blank clears a field; limits and bad language are refused.
+    await as(me.auth).patch({ bio: '   ', batch: null }).expect(200);
+    const cleared = await as(me.auth).get(`/api/users/${me.user.id}`);
+    expect(cleared.body).toMatchObject({ bio: null, batch: null, branch: 'Information Science' });
+    await as(me.auth).patch({ batch: 1850 }).expect(400);
+    await as(me.auth)
+      .patch({ skills: Array.from({ length: 9 }, (_, i) => `s${i}`) })
+      .expect(400);
+    await as(me.auth)
+      .patch({ bio: 'x'.repeat(281) })
+      .expect(400);
+    const rude = await as(me.auth).patch({ bio: 'what the fuck' }).expect(400);
+    expect(rude.body.error.details[0].path).toBe('bio');
+  });
+
+  it("lists a member's answers and accepted count, hiding boards the viewer can't see", async () => {
+    const asker = await createUser('teacher');
+    const helper = await createUser('alumni');
+    const student = await createUser('student');
+    const open = await as(asker.auth)
+      .post('/api/threads', { title: 'Good intro book for OS?', body: 'For the 4th sem course.' })
+      .expect(201);
+    const staff = await as(asker.auth)
+      .post('/api/threads', {
+        title: 'Lab schedule for next week',
+        body: 'Staff only planning.',
+        tag: 'teachers',
+      })
+      .expect(201);
+    const a1 = await as(helper.auth)
+      .post(`/api/threads/${open.body.id}/answers`, { body: 'Galvin, the dinosaur book.' })
+      .expect(201);
+    await as(asker.auth).put(`/api/threads/${open.body.id}/accepted`, { answerId: a1.body.id });
+    await as(asker.auth).post('/api/votes', {
+      targetType: 'answer',
+      targetId: a1.body.id,
+      value: 1,
+    });
+    // Alumni can't answer on the teachers board, so put a hidden answer in directly.
+    const { Answer } = await import('../src/models/index.js');
+    await Answer.create({ thread: staff.body.id, author: helper.user._id, body: 'Hidden one' });
+
+    const seen = await as(student.auth).get(`/api/users/${helper.user.id}`).expect(200);
+    expect(seen.body).toMatchObject({ answers: 1, acceptedAnswers: 1, score: 1 });
+    expect(seen.body.recentAnswers).toEqual([
+      expect.objectContaining({
+        threadId: open.body.id,
+        threadTitle: 'Good intro book for OS?',
+        accepted: true,
+        score: 1,
+      }),
+    ]);
+    const byTeacher = await as(asker.auth).get(`/api/users/${helper.user.id}`).expect(200);
+    expect(byTeacher.body.answers).toBe(2);
+
+    const top = await as(student.auth).get('/api/users/top').expect(200);
+    expect(top.body.items).toEqual([
+      {
+        user: expect.objectContaining({ id: helper.user.id }),
+        votes: 1,
+        answers: 1,
+        accepted: 1,
+      },
+    ]);
+    const allTime = await as(student.auth).get('/api/users/top?period=all').expect(200);
+    expect(allTime.body.items).toHaveLength(1);
+    await request(app).get('/api/users/top').expect(401);
+  });
+});

@@ -44,8 +44,47 @@ export const displayNameSchema = z.string().trim().regex(DISPLAY_NAME_REGEX, {
   message: 'Display name: 3-24 letters, digits, dot or underscore',
 });
 
-/** PATCH /api/me/profile */
-export const updateProfileSchema = z.object({ displayName: displayNameSchema });
+export const PROFILE_LIMITS = {
+  BIO_MAX: 280,
+  BRANCH_MAX: 60,
+  SKILLS_MAX: 8,
+  SKILL_MAX: 24,
+  BATCH_MIN: 1990,
+  BATCH_MAX: 2040,
+} as const;
+
+/** Blank text means "not set". */
+const optionalText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .nullish()
+    .transform((v) => v || null);
+
+/** PATCH /api/me/profile: send only the fields to change. */
+export const updateProfileSchema = z.object({
+  displayName: displayNameSchema.optional(),
+  bio: optionalText(PROFILE_LIMITS.BIO_MAX).optional(),
+  /** e.g. "Information Science". */
+  branch: optionalText(PROFILE_LIMITS.BRANCH_MAX).optional(),
+  /** Graduating year ("Class of 2028"), for students and alumni. */
+  batch: z
+    .number()
+    .int()
+    .min(PROFILE_LIMITS.BATCH_MIN)
+    .max(PROFILE_LIMITS.BATCH_MAX)
+    .nullable()
+    .optional(),
+  skills: z
+    .array(z.string().trim().min(1).max(PROFILE_LIMITS.SKILL_MAX))
+    .max(PROFILE_LIMITS.SKILLS_MAX, { message: `At most ${PROFILE_LIMITS.SKILLS_MAX} skills` })
+    // Same skill twice (any case) is kept once.
+    .transform((list) =>
+      list.filter((s, i) => list.findIndex((o) => o.toLowerCase() === s.toLowerCase()) === i),
+    )
+    .optional(),
+});
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
 
 export const registerSchema = z

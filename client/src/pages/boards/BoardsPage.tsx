@@ -27,6 +27,7 @@ import { Button } from '../../components/ui/Button';
 import { Card, SectionHeader } from '../../components/ui/Card';
 import { Input, Select, Textarea } from '../../components/ui/Input';
 import { Avatar } from '../../components/ui/Avatar';
+import { TopContributors } from './TopContributors';
 import { RoleBadge } from '../../components/ui/RoleBadge';
 import { PageSpinner } from '../../components/ui/Spinner';
 import { api, ApiRequestError, errorMessage } from '../../lib/api';
@@ -276,100 +277,107 @@ export function BoardsPage() {
         />
       )}
 
-      <div className="flex flex-wrap items-center gap-3">
-        <nav aria-label="Boards" className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            aria-pressed={!tag}
-            className={tabClass(!tag)}
-            onClick={() => update({ tag: undefined })}
-          >
-            All boards
-          </button>
-          {boards.map((t) => (
-            <button
-              key={t}
-              type="button"
-              aria-pressed={tag === t}
-              className={tabClass(tag === t)}
-              onClick={() => update({ tag: t })}
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_18rem]">
+        <div className="min-w-0 space-y-5">
+          <div className="flex flex-wrap items-center gap-3">
+            <nav aria-label="Boards" className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                aria-pressed={!tag}
+                className={tabClass(!tag)}
+                onClick={() => update({ tag: undefined })}
+              >
+                All boards
+              </button>
+              {boards.map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  aria-pressed={tag === t}
+                  className={tabClass(tag === t)}
+                  onClick={() => update({ tag: t })}
+                >
+                  {BOARD_LABELS[t]}
+                </button>
+              ))}
+            </nav>
+            <form
+              role="search"
+              className="relative ml-auto w-full sm:w-72"
+              onSubmit={(e) => {
+                e.preventDefault();
+                update({ q: search.trim() });
+              }}
             >
-              {BOARD_LABELS[t]}
-            </button>
-          ))}
-        </nav>
-        <form
-          role="search"
-          className="relative ml-auto w-full sm:w-72"
-          onSubmit={(e) => {
-            e.preventDefault();
-            update({ q: search.trim() });
-          }}
-        >
-          <label htmlFor="thread-search" className="sr-only">
-            Search questions
-          </label>
-          <input
-            id="thread-search"
-            type="search"
-            value={search}
-            maxLength={100}
-            placeholder="Search questions"
-            onChange={(e) => setSearch(e.target.value)}
-            className="block h-9 w-full rounded-lg bg-white pr-3 pl-9 text-sm ring-1 ring-ink-200 placeholder:text-ink-500 focus:ring-2 focus:ring-accent-600 focus:outline-none"
-          />
-          <Search
-            className="pointer-events-none absolute top-2.5 left-3 size-4 text-ink-500"
-            aria-hidden
-          />
-        </form>
-      </div>
-
-      {error ? (
-        <Alert tone="error" title={errorMessage(error)} />
-      ) : !data && loading ? (
-        <PageSpinner />
-      ) : data && data.items.length === 0 ? (
-        <Card className="p-8 text-center text-sm text-ink-500">
-          {q ? `No questions match “${q}”.` : 'No questions here yet. Be the first to ask.'}
-        </Card>
-      ) : (
-        <Card className={cx('overflow-hidden', loading && 'opacity-60')}>
-          <ul className="divide-y divide-ink-100">
-            {data?.items.map((t) => (
-              <ThreadRow key={t.id} thread={t} />
-            ))}
-          </ul>
-        </Card>
-      )}
-
-      {data && data.total > data.limit && (
-        <div className="flex items-center justify-between text-sm text-ink-500">
-          <span>
-            Page {page} of {pages} · {data.total} questions
-          </span>
-          <div className="flex gap-2">
-            <Button
-              variant="secondary"
-              size="sm"
-              disabled={page <= 1}
-              icon={<ChevronLeft className="size-4" aria-hidden />}
-              onClick={() => update({ page: page - 1 })}
-            >
-              Previous
-            </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              disabled={page >= pages}
-              onClick={() => update({ page: page + 1 })}
-            >
-              Next
-              <ChevronRight className="size-4" aria-hidden />
-            </Button>
+              <label htmlFor="thread-search" className="sr-only">
+                Search questions
+              </label>
+              <input
+                id="thread-search"
+                type="search"
+                value={search}
+                maxLength={100}
+                placeholder="Search questions"
+                onChange={(e) => setSearch(e.target.value)}
+                className="block h-9 w-full rounded-lg bg-white pr-3 pl-9 text-sm ring-1 ring-ink-200 placeholder:text-ink-500 focus:ring-2 focus:ring-accent-600 focus:outline-none"
+              />
+              <Search
+                className="pointer-events-none absolute top-2.5 left-3 size-4 text-ink-500"
+                aria-hidden
+              />
+            </form>
           </div>
+
+          {error ? (
+            <Alert tone="error" title={errorMessage(error)} />
+          ) : !data && loading ? (
+            <PageSpinner />
+          ) : data && data.items.length === 0 ? (
+            <Card className="p-8 text-center text-sm text-ink-500">
+              {q ? `No questions match “${q}”.` : 'No questions here yet. Be the first to ask.'}
+            </Card>
+          ) : (
+            <Card className={cx('overflow-hidden', loading && 'opacity-60')}>
+              <ul className="divide-y divide-ink-100">
+                {data?.items.map((t) => (
+                  <ThreadRow key={t.id} thread={t} />
+                ))}
+              </ul>
+            </Card>
+          )}
+
+          {data && data.total > data.limit && (
+            <div className="flex items-center justify-between text-sm text-ink-500">
+              <span>
+                Page {page} of {pages} · {data.total} questions
+              </span>
+              <div className="flex gap-2">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={page <= 1}
+                  icon={<ChevronLeft className="size-4" aria-hidden />}
+                  onClick={() => update({ page: page - 1 })}
+                >
+                  Previous
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={page >= pages}
+                  onClick={() => update({ page: page + 1 })}
+                >
+                  Next
+                  <ChevronRight className="size-4" aria-hidden />
+                </Button>
+              </div>
+            </div>
+          )}
         </div>
-      )}
+        <aside>
+          <TopContributors />
+        </aside>
+      </div>
     </div>
   );
 }
