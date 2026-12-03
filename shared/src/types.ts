@@ -16,12 +16,37 @@ export interface PublicUser {
 export interface ProfileView {
   user: PublicUser;
   joinedAt: string;
+  bio: string | null;
+  branch: string | null;
+  /** Graduating year. */
+  batch: number | null;
+  skills: string[];
   questions: number;
   answers: number;
+  /** Answers the askers marked as the one that solved their question. */
+  acceptedAnswers: number;
   /** Sum of the votes on their questions and answers. */
   score: number;
   /** Their latest questions the viewer is allowed to see. */
   recent: { id: string; title: string; score: number; answerCount: number; createdAt: string }[];
+  /** Their latest answers, on questions the viewer is allowed to see. */
+  recentAnswers: {
+    id: string;
+    threadId: string;
+    threadTitle: string;
+    score: number;
+    accepted: boolean;
+    createdAt: string;
+  }[];
+}
+
+/** GET /api/users/top: members whose answers helped most. */
+export interface TopContributor {
+  user: PublicUser;
+  /** Votes received on their answers (in the period). */
+  votes: number;
+  answers: number;
+  accepted: number;
 }
 
 /** The signed-in user's own view of themselves (still no PII). */

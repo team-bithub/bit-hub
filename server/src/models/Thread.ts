@@ -17,6 +17,8 @@ const threadSchema = new Schema(
 );
 
 threadSchema.index({ tag: 1, createdAt: -1 });
+// Finds the question an answer was accepted on (profiles, top contributors).
+threadSchema.index({ acceptedAnswer: 1 }, { sparse: true });
 
 export type ThreadFields = InferSchemaType<typeof threadSchema>;
 export const Thread = model('Thread', threadSchema);

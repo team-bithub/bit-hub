@@ -64,7 +64,7 @@ Open pages check for changes in the background: a question every 10 seconds, lis
 
 ### Profiles
 
-Every member has a profile page (click your picture in the top bar, or anyone's name on a post) with their role, join date, questions, answers and votes received. On your own profile you can change your display name and upload a profile picture; it's cropped to a square in the browser and shown next to your posts. Admins can remove an unsuitable picture.
+Every member has a profile page (click your picture in the top bar, or anyone's name on a post) with their role, branch, graduating year, a short bio, skills and interests, and their latest questions and answers with counts of accepted answers and votes received. On your own profile you can change all of these, your display name and your profile picture (cropped to a square in the browser and shown next to your posts). Admins can remove an unsuitable picture. Beside the boards, **Top contributors** ranks the members whose answers got the most upvotes in the last 30 days or of all time.
 
 ### Events
 

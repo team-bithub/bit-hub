@@ -16,6 +16,10 @@ const userSchema = new Schema(
     /** Profile picture in the "avatars" GridFS bucket; absent shows initials. */
     avatarRef: { type: String },
     avatarUpdatedAt: { type: Date },
+    bio: { type: String, default: null, trim: true, maxlength: 280 },
+    branch: { type: String, default: null, trim: true, maxlength: 60 },
+    batch: { type: Number, default: null },
+    skills: { type: [String], default: [] },
 
     // --- Public identity ---
     displayName: { type: String, required: true, trim: true },

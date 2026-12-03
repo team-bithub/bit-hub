@@ -1,16 +1,17 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Camera, MessageSquare, Trash2 } from 'lucide-react';
+import { Camera, CircleCheck, MessageSquare, Trash2 } from 'lucide-react';
 import { Link, useParams } from 'react-router';
-import { AVATAR, updateProfileSchema, type ProfileView } from '@bithub/shared';
+import { AVATAR, PROFILE_LIMITS, updateProfileSchema, type ProfileView } from '@bithub/shared';
 import { useAuth } from '../../auth/AuthContext';
 import { Alert } from '../../components/ui/Alert';
 import { Avatar } from '../../components/ui/Avatar';
 import { Button } from '../../components/ui/Button';
 import { Card, SectionHeader } from '../../components/ui/Card';
-import { Input } from '../../components/ui/Input';
+import { Input, Textarea } from '../../components/ui/Input';
 import { RoleBadge } from '../../components/ui/RoleBadge';
 import { PageSpinner } from '../../components/ui/Spinner';
 import { api, ApiRequestError, errorMessage } from '../../lib/api';
+import { cx } from '../../lib/cx';
 import { formatDate, formatRelative } from '../../lib/format';
 import { useApi } from '../../lib/useApi';
 
@@ -219,6 +220,220 @@ function PictureForm({
   );
 }
 
+/** Bio, branch, graduating year and skills. */
+function DetailsForm({
+  profile,
+  showBatch,
+  onSaved,
+}: {
+  profile: ProfileView;
+  showBatch: boolean;
+  onSaved: () => void;
+}) {
+  const [bio, setBio] = useState(profile.bio ?? '');
+  const [branch, setBranch] = useState(profile.branch ?? '');
+  const [batch, setBatch] = useState(profile.batch ? String(profile.batch) : '');
+  const [skills, setSkills] = useState(profile.skills.join(', '));
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const skillList = skills
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setError(null);
+    const parsed = updateProfileSchema.safeParse({
+      bio,
+      branch,
+      skills: skillList,
+      ...(showBatch ? { batch: batch.trim() ? Number(batch) : null } : {}),
+    });
+    if (!parsed.success) {
+      const errs: Record<string, string> = {};
+      for (const issue of parsed.error.issues) {
+        const key = String(issue.path[0]);
+        errs[key] ??=
+          key === 'batch'
+            ? `Enter a year between ${PROFILE_LIMITS.BATCH_MIN} and ${PROFILE_LIMITS.BATCH_MAX}`
+            : key === 'skills' && issue.code !== 'too_big'
+              ? `Each skill can be at most ${PROFILE_LIMITS.SKILL_MAX} characters`
+              : issue.message;
+      }
+      setFieldErrors(errs);
+      return;
+    }
+    setFieldErrors({});
+    setSaving(true);
+    try {
+      await api.patch('/me/profile', parsed.data);
+      onSaved();
+    } catch (err) {
+      if (err instanceof ApiRequestError) setFieldErrors(err.fieldErrors());
+      setError(errorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <form onSubmit={(e) => void submit(e)} className="space-y-4" noValidate>
+      <Textarea
+        label="Bio"
+        value={bio}
+        rows={3}
+        maxLength={PROFILE_LIMITS.BIO_MAX}
+        placeholder="A line or two about you: what you study, what you can help with."
+        onChange={(e) => setBio(e.target.value)}
+        error={fieldErrors.bio}
+        hint={`${bio.length}/${PROFILE_LIMITS.BIO_MAX}`}
+      />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Input
+          label="Branch"
+          value={branch}
+          maxLength={PROFILE_LIMITS.BRANCH_MAX}
+          placeholder="e.g. Information Science"
+          onChange={(e) => setBranch(e.target.value)}
+          error={fieldErrors.branch}
+        />
+        {showBatch && (
+          <Input
+            label="Graduating year"
+            inputMode="numeric"
+            value={batch}
+            maxLength={4}
+            placeholder="e.g. 2028"
+            onChange={(e) => setBatch(e.target.value.replace(/\D/g, ''))}
+            error={fieldErrors.batch}
+          />
+        )}
+      </div>
+      <Input
+        label="Skills and interests"
+        value={skills}
+        placeholder="e.g. React, DSA, Placements"
+        onChange={(e) => setSkills(e.target.value)}
+        error={fieldErrors.skills}
+        hint={`Separate with commas, up to ${PROFILE_LIMITS.SKILLS_MAX}.`}
+      />
+      {skillList.length > 0 && <SkillChips skills={skillList} />}
+      {error && <Alert tone="error" title={error} />}
+      <div className="flex justify-end">
+        <Button type="submit" loading={saving}>
+          Save details
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+function SkillChips({ skills }: { skills: string[] }) {
+  return (
+    <ul className="flex flex-wrap gap-1.5" aria-label="Skills">
+      {skills.map((s) => (
+        <li
+          key={s}
+          className="rounded-full bg-ink-100 px-2.5 py-0.5 text-xs font-medium text-ink-700"
+        >
+          {s}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The member's latest questions or answers, one list at a time. */
+function Activity({ data, own }: { data: ProfileView; own: boolean }) {
+  const [tab, setTab] = useState<'questions' | 'answers'>('questions');
+  const tabClass = (on: boolean) =>
+    cx(
+      'rounded-lg px-3 py-1.5 text-sm font-medium',
+      on ? 'bg-ink-900 text-white' : 'text-ink-600 ring-1 ring-ink-200 hover:bg-ink-100',
+    );
+  const empty = (text: string) => (
+    <Card className="p-6 text-center text-sm text-ink-500">{text}</Card>
+  );
+
+  return (
+    <section className="space-y-3" aria-label="Activity">
+      <div className="flex gap-2">
+        <button
+          type="button"
+          aria-pressed={tab === 'questions'}
+          className={tabClass(tab === 'questions')}
+          onClick={() => setTab('questions')}
+        >
+          {own ? 'Your questions' : 'Questions'}
+        </button>
+        <button
+          type="button"
+          aria-pressed={tab === 'answers'}
+          className={tabClass(tab === 'answers')}
+          onClick={() => setTab('answers')}
+        >
+          {own ? 'Your answers' : 'Answers'}
+        </button>
+      </div>
+      {tab === 'questions' ? (
+        data.recent.length === 0 ? (
+          empty('No questions yet.')
+        ) : (
+          <Card>
+            <ul className="divide-y divide-ink-100">
+              {data.recent.map((t) => (
+                <li key={t.id}>
+                  <Link
+                    to={`/boards/${t.id}`}
+                    className="flex items-center gap-3 px-4 py-3 hover:bg-ink-50"
+                  >
+                    <span className="w-10 text-center font-semibold tabular-nums">{t.score}</span>
+                    <span className="min-w-0 flex-1 font-medium text-ink-900">{t.title}</span>
+                    <span className="flex items-center gap-1 text-xs text-ink-500">
+                      <MessageSquare className="size-3.5" aria-hidden />
+                      {t.answerCount} · {formatRelative(t.createdAt)}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        )
+      ) : data.recentAnswers.length === 0 ? (
+        empty('No answers yet.')
+      ) : (
+        <Card>
+          <ul className="divide-y divide-ink-100">
+            {data.recentAnswers.map((a) => (
+              <li key={a.id}>
+                <Link
+                  to={`/boards/${a.threadId}`}
+                  className="flex items-center gap-3 px-4 py-3 hover:bg-ink-50"
+                >
+                  <span className="w-10 text-center font-semibold tabular-nums">{a.score}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="text-xs text-ink-500">Answered </span>
+                    <span className="font-medium text-ink-900">{a.threadTitle}</span>
+                  </span>
+                  {a.accepted && (
+                    <span className="inline-flex items-center gap-1 text-xs font-medium text-accent-700">
+                      <CircleCheck className="size-3.5" aria-hidden />
+                      Accepted
+                    </span>
+                  )}
+                  <span className="text-xs text-ink-500">{formatRelative(a.createdAt)}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+    </section>
+  );
+}
+
 /** /profile (your own, editable) and /u/:id (anyone's). */
 export function ProfilePage() {
   const { id: param } = useParams();
@@ -266,11 +481,24 @@ export function ProfilePage() {
             <h1 className="text-2xl font-semibold break-all text-ink-900">{user.displayName}</h1>
             <RoleBadge role={user.role} />
           </div>
-          <p className="text-sm text-ink-500">Joined {formatDate(data.joinedAt)}</p>
+          <p className="text-sm text-ink-500">
+            {[
+              data.branch,
+              data.batch && `Class of ${data.batch}`,
+              `Joined ${formatDate(data.joinedAt)}`,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </p>
+          {data.bio && (
+            <p className="text-sm break-words whitespace-pre-wrap text-ink-700">{data.bio}</p>
+          )}
+          {data.skills.length > 0 && <SkillChips skills={data.skills} />}
           <dl className="flex flex-wrap gap-6 pt-1 text-sm">
             {[
               ['Questions', data.questions],
               ['Answers', data.answers],
+              ['Accepted answers', data.acceptedAnswers],
               ['Votes received', data.score],
             ].map(([label, n]) => (
               <div key={label}>
@@ -304,35 +532,16 @@ export function ProfilePage() {
             current={user.displayName}
             onSaved={() => void saved('Display name updated.')}
           />
+          <DetailsForm
+            key={JSON.stringify([data.bio, data.branch, data.batch, data.skills])}
+            profile={data}
+            showBatch={user.role === 'student' || user.role === 'alumni'}
+            onSaved={() => void saved('Profile details saved.')}
+          />
         </Card>
       )}
 
-      <section className="space-y-3">
-        <h2 className="font-semibold">{own ? 'Your questions' : 'Questions'}</h2>
-        {data.recent.length === 0 ? (
-          <Card className="p-6 text-center text-sm text-ink-500">No questions yet.</Card>
-        ) : (
-          <Card>
-            <ul className="divide-y divide-ink-100">
-              {data.recent.map((t) => (
-                <li key={t.id}>
-                  <Link
-                    to={`/boards/${t.id}`}
-                    className="flex items-center gap-3 px-4 py-3 hover:bg-ink-50"
-                  >
-                    <span className="w-10 text-center font-semibold tabular-nums">{t.score}</span>
-                    <span className="min-w-0 flex-1 font-medium text-ink-900">{t.title}</span>
-                    <span className="flex items-center gap-1 text-xs text-ink-500">
-                      <MessageSquare className="size-3.5" aria-hidden />
-                      {t.answerCount} · {formatRelative(t.createdAt)}
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </Card>
-        )}
-      </section>
+      <Activity data={data} own={own} />
     </div>
   );
 }

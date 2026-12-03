@@ -34,8 +34,13 @@ function profileOf(user: ProfileView['user']): ProfileView {
   return {
     user,
     joinedAt: '2026-11-01T10:00:00.000Z',
+    bio: null,
+    branch: null,
+    batch: null,
+    skills: [],
     questions: 2,
     answers: 5,
+    acceptedAnswers: 1,
     score: 7,
     recent: [
       {
@@ -43,6 +48,16 @@ function profileOf(user: ProfileView['user']): ProfileView {
         title: 'Best electives for 5th sem?',
         score: 3,
         answerCount: 2,
+        createdAt: new Date().toISOString(),
+      },
+    ],
+    recentAnswers: [
+      {
+        id: 'a1',
+        threadId: 't9',
+        threadTitle: 'Is the library open on Saturdays?',
+        score: 4,
+        accepted: true,
         createdAt: new Date().toISOString(),
       },
     ],
@@ -147,6 +162,73 @@ describe('ProfilePage', () => {
   it('says when a member does not exist', async () => {
     renderAt('/u/zzz');
     expect(await screen.findByText('Member not found')).toBeInTheDocument();
+  });
+});
+
+describe('profile details', () => {
+  it('saves bio, branch, graduating year and skills', async () => {
+    const user = renderAt('/profile');
+    await user.type(await screen.findByLabelText('Bio'), 'Third-year ISE.');
+    await user.type(screen.getByLabelText('Branch'), 'Information Science');
+    await user.type(screen.getByLabelText('Graduating year'), '20x28');
+    await user.type(screen.getByLabelText('Skills and interests'), 'React, DSA , ,Placements');
+    expect(screen.getByRole('list', { name: 'Skills' })).toHaveTextContent('ReactDSAPlacements');
+    patch.mockResolvedValue({ data: { user: me } });
+    await user.click(screen.getByRole('button', { name: 'Save details' }));
+    expect(patch).toHaveBeenCalledWith('/me/profile', {
+      bio: 'Third-year ISE.',
+      branch: 'Information Science',
+      batch: 2028,
+      skills: ['React', 'DSA', 'Placements'],
+    });
+    expect(await screen.findByText('Profile details saved.')).toBeInTheDocument();
+  });
+
+  it('refuses an impossible graduating year before sending', async () => {
+    const user = renderAt('/profile');
+    await user.type(await screen.findByLabelText('Graduating year'), '1850');
+    await user.click(screen.getByRole('button', { name: 'Save details' }));
+    expect(await screen.findByText(/Enter a year between/)).toBeInTheDocument();
+    expect(patch).not.toHaveBeenCalled();
+  });
+
+  it("shows another member's details and their answers", async () => {
+    get.mockReset();
+    const other = { id: 'u2', displayName: 'riya_s', role: 'alumni' as const, avatar: null };
+    get.mockImplementation(async (url: string) => {
+      if (url === '/auth/me') return { data: { user: me } };
+      if (url === '/users/u2') {
+        return {
+          data: {
+            ...profileOf(other),
+            bio: 'SDE at a product company.',
+            branch: 'Computer Science',
+            batch: 2024,
+            skills: ['Java', 'System design'],
+          },
+        };
+      }
+      throw new ApiRequestError(404, 'NOT_FOUND', 'Member not found');
+    });
+    tokenStore.set('jwt');
+    render(
+      <AuthProvider>
+        <MemoryRouter initialEntries={['/u/u2']}>
+          <Routes>
+            <Route path="/u/:id" element={<ProfilePage />} />
+          </Routes>
+        </MemoryRouter>
+      </AuthProvider>,
+    );
+    const user = userEvent.setup();
+    expect(await screen.findByText('SDE at a product company.')).toBeInTheDocument();
+    expect(screen.getByText(/Computer Science · Class of 2024 · Joined/)).toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'Skills' })).toHaveTextContent('JavaSystem design');
+    expect(screen.getByText('Accepted answers').nextSibling).toHaveTextContent('1');
+
+    await user.click(screen.getByRole('button', { name: 'Answers' }));
+    expect(screen.getByText('Is the library open on Saturdays?')).toBeInTheDocument();
+    expect(screen.getByText('Accepted')).toBeInTheDocument();
   });
 });
 

@@ -12,6 +12,7 @@ const answerSchema = new Schema(
 );
 
 answerSchema.index({ thread: 1, score: -1, createdAt: 1 });
+answerSchema.index({ author: 1, createdAt: -1 });
 
 export type AnswerFields = InferSchemaType<typeof answerSchema>;
 export const Answer = model('Answer', answerSchema);
