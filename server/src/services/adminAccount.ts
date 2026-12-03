@@ -54,3 +54,26 @@ export async function upsertAdmin(input: AdminAccountInput): Promise<{ created: 
   });
   return { created: true };
 }
+
+/**
+ * Asks for a new password twice (for `npm run create-admin`). A weak password, or a confirmation
+ * that differs, is explained and asked for again; after `tries` failed rounds it gives up, so a
+ * mistyped password is never saved.
+ */
+export async function askNewPassword(
+  ask: (question: string) => Promise<string>,
+  say: (message: string) => void,
+  tries = 3,
+): Promise<string> {
+  for (let round = 1; round <= tries; round += 1) {
+    const password = await ask('Password (hidden): ');
+    const strength = passwordSchema.safeParse(password);
+    if (!strength.success) {
+      say(strength.error.issues[0]?.message ?? 'That password is too weak.');
+      continue;
+    }
+    if ((await ask('Confirm password (hidden): ')) === password) return password;
+    say("The passwords don't match. Type them again.");
+  }
+  throw new Error(`No matching password after ${tries} tries; nothing was changed.`);
+}

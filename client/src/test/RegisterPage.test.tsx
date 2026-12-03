@@ -34,6 +34,7 @@ async function fillDetails(user: ReturnType<typeof userEvent.setup>, role = 'Stu
   await user.type(screen.getByLabelText('Mobile number'), '9876543210');
   await user.type(screen.getByLabelText('Display name'), 'atul_k');
   await user.type(screen.getByLabelText('Password'), 'Secret123');
+  await user.type(screen.getByLabelText('Confirm password'), 'Secret123');
   await user.click(screen.getByRole('button', { name: 'Continue' }));
 }
 
@@ -50,6 +51,46 @@ describe('RegisterPage', () => {
     expect(screen.getByText('USN must look like 1BI24IS027')).toBeInTheDocument();
     expect(screen.getByText('Enter a 10-digit mobile number')).toBeInTheDocument();
     expect(screen.queryByText('College ID card')).not.toBeInTheDocument();
+  });
+
+  it('asks for the password twice and makes the user retype it when they differ', async () => {
+    const user = renderPage();
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    await user.type(screen.getByLabelText(/Full name/), 'Atul Krishna');
+    await user.type(screen.getByLabelText(/^USN/), '1bi24is029');
+    await user.type(screen.getByLabelText('Mobile number'), '9876543210');
+    await user.type(screen.getByLabelText('Display name'), 'atul_k');
+    await user.type(screen.getByLabelText('Password'), 'Secret123');
+
+    // Not confirmed yet.
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(screen.getByText('Type your password again to confirm it')).toBeInTheDocument();
+
+    // A typo: refused, and the confirm box is emptied for a fresh attempt.
+    const confirm = screen.getByLabelText('Confirm password');
+    await user.type(confirm, 'Secret124');
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(
+      screen.getByText("The passwords don't match. Type your password again."),
+    ).toBeInTheDocument();
+    expect(confirm).toHaveValue('');
+    expect(confirm).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.queryByText('College ID card')).not.toBeInTheDocument();
+
+    // Typed again correctly: on to the ID card.
+    await user.type(confirm, 'Secret123');
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(await screen.findByText('College ID card')).toBeInTheDocument();
+  });
+
+  it('reports a weak password before comparing the confirmation', async () => {
+    const user = renderPage();
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    await user.type(screen.getByLabelText('Password'), 'short');
+    await user.type(screen.getByLabelText('Confirm password'), 'different');
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(screen.queryByText(/passwords don't match/)).toBeNull();
+    expect(screen.getByLabelText('Confirm password')).toHaveValue('different');
   });
 
   it('fills a student e-mail in from the USN', async () => {
