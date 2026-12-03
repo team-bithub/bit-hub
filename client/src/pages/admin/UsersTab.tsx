@@ -16,7 +16,7 @@ import { RoleBadge } from '../../components/ui/RoleBadge';
 import { PageSpinner } from '../../components/ui/Spinner';
 import { api, errorMessage } from '../../lib/api';
 import { formatDate, formatRelative } from '../../lib/format';
-import { useApi } from '../../lib/useApi';
+import { REFRESH, useApi } from '../../lib/useApi';
 import { StatusBadge } from './parts';
 
 const PAGE_SIZE = 20;
@@ -264,6 +264,7 @@ export function UsersTab() {
         })
         .then((r) => r.data),
     [status, role, q, page],
+    { refreshMs: REFRESH.slow },
   );
 
   const pages = data ? Math.max(1, Math.ceil(data.total / PAGE_SIZE)) : 1;

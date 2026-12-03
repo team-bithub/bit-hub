@@ -23,7 +23,7 @@ import { PageSpinner } from '../../components/ui/Spinner';
 import { api, ApiRequestError, errorMessage } from '../../lib/api';
 import { cx } from '../../lib/cx';
 import { formatRelative } from '../../lib/format';
-import { useApi } from '../../lib/useApi';
+import { REFRESH, useApi } from '../../lib/useApi';
 import { changesStanding, postErrorMessage, usePostingBlock } from '../../lib/posting';
 import { BoardTag, SponsorStrip } from './parts';
 
@@ -191,6 +191,7 @@ export function BoardsPage() {
         })
         .then((r) => r.data),
     [tag, q, page],
+    { refreshMs: REFRESH.list },
   );
   const pages = data ? Math.max(1, Math.ceil(data.total / data.limit)) : 1;
 

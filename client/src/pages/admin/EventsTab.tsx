@@ -16,7 +16,7 @@ import { RoleBadge } from '../../components/ui/RoleBadge';
 import { PageSpinner, Spinner } from '../../components/ui/Spinner';
 import { api, ApiRequestError, errorMessage } from '../../lib/api';
 import { formatDate, formatDateTime, formatRelative } from '../../lib/format';
-import { useApi } from '../../lib/useApi';
+import { REFRESH, useApi } from '../../lib/useApi';
 import { EventStatusBadge } from '../events/EventsPage';
 
 const HOUR = 3_600_000;
@@ -144,6 +144,7 @@ function StatsPanel({ eventId, onTotal }: { eventId: string; onTotal: (n: number
   const { data, error, loading, reload } = useApi(
     () => api.get<EventStats>(`/admin/events/${eventId}/stats`).then((r) => r.data),
     [eventId],
+    { refreshMs: REFRESH.list },
   );
   // Keep the row's count in step with the latest numbers.
   const total = data?.total;
@@ -307,6 +308,7 @@ export function EventsTab() {
   const { data, error, loading, reload } = useApi(
     () => api.get<EventList>('/events').then((r) => r.data),
     [],
+    { refreshMs: REFRESH.slow },
   );
   // Past events beyond the first page, loaded on request. Page 1 of past events is in `data`.
   const [older, setOlder] = useState<{ items: EventView[]; page: number; hasMore: boolean }>();

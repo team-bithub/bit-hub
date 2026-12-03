@@ -18,7 +18,7 @@ import { RoleBadge } from '../../components/ui/RoleBadge';
 import { PageSpinner } from '../../components/ui/Spinner';
 import { api, ApiRequestError, errorMessage } from '../../lib/api';
 import { formatDateTime, formatRelative } from '../../lib/format';
-import { useApi } from '../../lib/useApi';
+import { REFRESH, useApi } from '../../lib/useApi';
 import { changesStanding, postErrorMessage, usePostingBlock } from '../../lib/posting';
 import { BoardTag, VoteControl } from './parts';
 
@@ -173,6 +173,7 @@ function Thread({ id }: { id: string }) {
   const { data, error, loading } = useApi(
     () => api.get<ThreadWithAnswers>(`/threads/${id}`).then((r) => r.data),
     [id],
+    { refreshMs: REFRESH.thread },
   );
 
   const onVoteError = (err: unknown) => {

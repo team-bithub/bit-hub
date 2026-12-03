@@ -15,7 +15,7 @@ import { RoleBadge } from '../../components/ui/RoleBadge';
 import { PageSpinner } from '../../components/ui/Spinner';
 import { api, errorMessage } from '../../lib/api';
 import { formatDateTime, formatRelative } from '../../lib/format';
-import { useApi } from '../../lib/useApi';
+import { REFRESH, useApi } from '../../lib/useApi';
 import { AiScore, IdCardImage } from './parts';
 
 /** The real details to compare with the ID card. Loaded only when an admin opens a sign-up. */
@@ -209,6 +209,7 @@ export function ApprovalsTab() {
         })
         .then((r) => r.data),
     [],
+    { refreshMs: REFRESH.list },
   );
   const [done, setDone] = useState<string | null>(null);
 

@@ -12,7 +12,7 @@ import { RoleBadge } from '../../components/ui/RoleBadge';
 import { PageSpinner } from '../../components/ui/Spinner';
 import { api, errorMessage } from '../../lib/api';
 import { formatDateTime, formatRelative } from '../../lib/format';
-import { useApi } from '../../lib/useApi';
+import { REFRESH, useApi } from '../../lib/useApi';
 import { cx } from '../../lib/cx';
 
 function RestrictedRow({
@@ -115,6 +115,7 @@ export function RestrictionsTab() {
         })
         .then((r) => r.data),
     [],
+    { refreshMs: REFRESH.list },
   );
   const warnings = useApi(
     () =>
@@ -122,6 +123,7 @@ export function RestrictionsTab() {
         .get<{ items: WarningItem[] }>('/admin/warnings', { params: { limit: 50 } })
         .then((r) => r.data.items),
     [],
+    { refreshMs: REFRESH.list },
   );
 
   return (
