@@ -10,7 +10,7 @@ import { api, ApiRequestError, errorMessage } from '../../lib/api';
 import { cx } from '../../lib/cx';
 import { formatDateTime, formatRelative } from '../../lib/format';
 import { changesStanding, postErrorMessage, usePostingBlock } from '../../lib/posting';
-import { useApi } from '../../lib/useApi';
+import { REFRESH, useApi } from '../../lib/useApi';
 
 const SECTIONS: { status: EventStatus; title: string; empty: string }[] = [
   { status: 'open', title: 'Registration open', empty: 'No events are taking registrations now.' },
@@ -195,6 +195,7 @@ export function EventsPage() {
   const { data, error, loading } = useApi(
     () => api.get<EventList>('/events').then((r) => r.data.items),
     [],
+    { refreshMs: REFRESH.slow },
   );
   // The list lives here so a registration or a closed window can move a card between sections.
   const [events, setEvents] = useState<EventView[] | null>(null);

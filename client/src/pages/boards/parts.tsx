@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ArrowBigDown, ArrowBigUp, ExternalLink, Megaphone } from 'lucide-react';
 import {
   BOARD_LABELS,
@@ -48,6 +48,12 @@ export function VoteControl({
   const [score, setScore] = useState(initialScore);
   const [myVote, setMyVote] = useState(initialVote);
   const [busy, setBusy] = useState(false);
+  // Follow totals from a background refresh (other people's votes), but not mid-vote.
+  useEffect(() => {
+    if (busy) return;
+    setScore(initialScore);
+    setMyVote(initialVote);
+  }, [initialScore, initialVote]);
   const noun = targetType === 'thread' ? 'question' : 'answer';
   const ownNote = own ? `You can't vote on your own ${noun}.` : undefined;
   const noteId = `vote-note-${targetType}-${targetId}`;
