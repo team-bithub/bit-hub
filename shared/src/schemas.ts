@@ -18,6 +18,25 @@ export const passwordSchema = z
   .regex(/\d/, { message: 'Password must contain a digit' });
 
 /**
+ * Indian mobile number. Spaces, dashes and a +91 / 91 / 0 prefix are removed first, so
+ * "+91 98765 43210" is stored as "9876543210". The two messages say what is actually wrong.
+ */
+export const phoneSchema = z
+  .string()
+  .transform((v) => {
+    const digits = v.replace(/[\s\-().]/g, '');
+    const m = /^(?:\+?91|0)(\d{10})$/.exec(digits);
+    return m ? m[1]! : digits;
+  })
+  .refine((v) => /^\d{10}$/.test(v), {
+    message: 'Enter your 10-digit mobile number',
+    abort: true,
+  })
+  .refine((v) => PHONE_REGEX.test(v), {
+    message: 'Indian mobile numbers start with 6, 7, 8 or 9',
+  });
+
+/**
  * Sign-up fields (sent as multipart/form-data together with the ID card file).
  * The e-mail domain rule depends on server config, so the server checks it separately.
  */
@@ -34,7 +53,7 @@ export const registerSchema = z
       .refine((v) => v === undefined || USN_REGEX.test(v), {
         message: 'USN must look like 1BI24ISXXX',
       }),
-    phone: z.string().trim().regex(PHONE_REGEX, { message: 'Enter a 10-digit mobile number' }),
+    phone: phoneSchema,
     email: z.string().trim().toLowerCase().pipe(z.email()),
     displayName: z.string().trim().regex(DISPLAY_NAME_REGEX, {
       message: 'Display name: 3-24 letters, digits, dot or underscore',

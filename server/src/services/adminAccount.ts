@@ -1,13 +1,13 @@
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
-import { DISPLAY_NAME_REGEX, PHONE_REGEX, passwordSchema } from '@bithub/shared';
+import { DISPLAY_NAME_REGEX, passwordSchema, phoneSchema } from '@bithub/shared';
 import { User } from '../models/User.js';
 
 /** Details for an admin account created from the command line (npm run create-admin). */
 export const adminAccountSchema = z.object({
   email: z.string().trim().toLowerCase().pipe(z.email()),
   realName: z.string().trim().min(2).max(80),
-  phone: z.string().trim().regex(PHONE_REGEX, { message: 'Enter a 10-digit mobile number' }),
+  phone: phoneSchema,
   displayName: z.string().trim().regex(DISPLAY_NAME_REGEX, {
     message: 'Display name: 3-24 letters, digits, dot or underscore',
   }),
