@@ -54,7 +54,7 @@ function assertNotAdmin(target: UserDoc) {
 }
 
 /** Admin routes for Part A: Users / Approvals / Restrictions tabs. Part B adds its own under /admin. */
-export function adminUsersRouter({ config, idCards }: AppDeps): Router {
+export function adminUsersRouter({ config, idCards, avatars }: AppDeps): Router {
   const router = Router();
   router.use(verifyJwt(config), requireRole('admin'));
 
@@ -192,6 +192,16 @@ export function adminUsersRouter({ config, idCards }: AppDeps): Router {
     res.json({ user: toAdminSummary(user) });
   });
 
+  // Removes an unsuitable profile picture; the member goes back to initials.
+  router.delete('/users/:id/avatar', async (req, res) => {
+    const user = await findUser(req);
+    if (user.avatarRef) await avatars.remove(user.avatarRef);
+    user.avatarRef = undefined;
+    user.avatarUpdatedAt = undefined;
+    await user.save();
+    res.json({ user: toAdminSummary(user) });
+  });
+
   // Remove: deletes the account, its ID card photo and its event sign-ups. Questions, answers and
   // votes stay, and posts show "Deleted user". Frees the e-mail, USN and display name.
   router.delete('/users/:id', async (req, res) => {
@@ -199,6 +209,7 @@ export function adminUsersRouter({ config, idCards }: AppDeps): Router {
     assertNotSelf(req, user);
     assertNotAdmin(user);
     if (user.idCardRef) await idCards.remove(user.idCardRef);
+    if (user.avatarRef) await avatars.remove(user.avatarRef);
     await EventRegistration.deleteMany({ user: user._id });
     await user.deleteOne();
     res.status(204).end();

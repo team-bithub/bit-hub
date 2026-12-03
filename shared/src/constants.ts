@@ -47,4 +47,13 @@ export const USN_REGEX = /^1BI\d{2}[A-Z]{2}\d{3}$/;
 /** Indian mobile number, 10 digits. */
 export const PHONE_REGEX = /^[6-9]\d{9}$/;
 /** Public display name: 3-24 letters, digits, dot or underscore. */
+/** Profile pictures. The browser shrinks them to AVATAR.SIZE px before upload. */
+export const AVATAR = {
+  MAX_BYTES: 2 * 1024 * 1024,
+  MAX_MB: 2,
+  SIZE: 256,
+  MIME_TYPES: ['image/jpeg', 'image/png', 'image/webp'],
+  FIELD: 'avatar',
+} as const;
+
 export const DISPLAY_NAME_REGEX = /^[A-Za-z0-9_.]{3,24}$/;

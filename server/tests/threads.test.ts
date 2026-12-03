@@ -39,7 +39,12 @@ describe('threads', () => {
 
     const list = await get(student.auth, '/api/threads').expect(200);
     expect(list.body).toMatchObject({ total: 1, page: 1, limit: 20 });
-    expect(Object.keys(list.body.items[0].author).sort()).toEqual(['displayName', 'id', 'role']);
+    expect(Object.keys(list.body.items[0].author).sort()).toEqual([
+      'avatar',
+      'displayName',
+      'id',
+      'role',
+    ]);
     expect(JSON.stringify(list.body)).not.toMatch(/Test User|1BI24IS|9876543210|@example\.com/);
   });
 

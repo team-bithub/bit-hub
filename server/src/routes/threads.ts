@@ -36,9 +36,10 @@ import {
 } from '../services/audience.js';
 import { HttpError, notFound } from '../utils/HttpError.js';
 import { escapeRegex } from '../utils/regex.js';
+import { avatarVersion } from '../utils/serialize.js';
 
 // Only these author fields are ever loaded for posts, so PII cannot reach a response.
-const AUTHOR_FIELDS = 'displayName role';
+const AUTHOR_FIELDS = 'displayName role avatarRef avatarUpdatedAt';
 
 const listQuery = z.object({
   tag: z.enum(AUDIENCE_TAGS).optional(),
@@ -46,7 +47,13 @@ const listQuery = z.object({
   page: z.coerce.number().int().min(1).default(1),
 });
 
-type PopulatedAuthor = { _id: Types.ObjectId; displayName: string; role: Role } | null;
+type PopulatedAuthor = {
+  _id: Types.ObjectId;
+  displayName: string;
+  role: Role;
+  avatarRef?: string | null;
+  avatarUpdatedAt?: Date | null;
+} | null;
 
 interface ThreadRow {
   _id: Types.ObjectId;
@@ -69,8 +76,8 @@ interface AnswerRow {
 
 function author(a: PopulatedAuthor): PublicUser {
   return a
-    ? { id: a._id.toString(), displayName: a.displayName, role: a.role }
-    : { id: '', displayName: 'Deleted user', role: 'student' };
+    ? { id: a._id.toString(), displayName: a.displayName, role: a.role, avatar: avatarVersion(a) }
+    : { id: '', displayName: 'Deleted user', role: 'student', avatar: null };
 }
 
 function toSummary(t: ThreadRow): ThreadSummary {
@@ -180,7 +187,13 @@ export function threadsRouter({ config }: AppDeps): Router {
       const detail: ThreadDetail = {
         ...toSummary({
           ...(thread.toObject() as unknown as ThreadRow),
-          author: { _id: user._id, displayName: user.displayName, role: user.role as Role },
+          author: {
+            _id: user._id,
+            displayName: user.displayName,
+            role: user.role as Role,
+            avatarRef: user.avatarRef,
+            avatarUpdatedAt: user.avatarUpdatedAt,
+          },
         }),
         body: thread.body,
         myVote: 0,

@@ -15,8 +15,18 @@ import type { Types } from 'mongoose';
 
 const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
 
+/** The profile picture's version for PublicUser.avatar: changes on each upload, null if none. */
+export function avatarVersion(u: { avatarRef?: string | null; avatarUpdatedAt?: Date | null }) {
+  return u.avatarRef && u.avatarUpdatedAt ? u.avatarUpdatedAt.getTime().toString(36) : null;
+}
+
 export function toPublicUser(u: UserFields): PublicUser {
-  return { id: u._id.toString(), displayName: u.displayName, role: u.role as Role };
+  return {
+    id: u._id.toString(),
+    displayName: u.displayName,
+    role: u.role as Role,
+    avatar: avatarVersion(u),
+  };
 }
 
 export function toMeUser(u: UserFields): MeUser {

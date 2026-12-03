@@ -104,6 +104,7 @@ describe('end-to-end journey', () => {
       id: pending.id,
       displayName: 'atul_k',
       role: 'student',
+      avatar: null,
     });
 
     // 8. Profanity, 1st offence: blocked, never saved, 1-minute timeout.

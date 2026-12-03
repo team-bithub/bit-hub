@@ -47,7 +47,12 @@ const aiChecker: AiImageChecker = { score: async () => fakeAi.next };
 
 export function makeApp() {
   fakeAi.next = 0;
-  return createApp({ config, aiChecker, idCards: gridFsIdCardStore() });
+  return createApp({
+    config,
+    aiChecker,
+    idCards: gridFsIdCardStore(),
+    avatars: gridFsIdCardStore('avatars'),
+  });
 }
 
 /** Smallest valid PNG (1x1), so the signature check passes. */

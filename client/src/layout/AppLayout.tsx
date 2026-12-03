@@ -1,6 +1,7 @@
 import { CalendarDays, LogOut, MessagesSquare, ShieldCheck } from 'lucide-react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router';
 import { useAuth } from '../auth/AuthContext';
+import { Avatar } from '../components/ui/Avatar';
 import { Button } from '../components/ui/Button';
 import { RoleBadge } from '../components/ui/RoleBadge';
 import { cx } from '../lib/cx';
@@ -53,9 +54,16 @@ export function AppLayout() {
           </nav>
           {user && (
             <div className="flex items-center gap-2">
-              <span className="hidden text-sm font-medium text-ink-700 sm:inline">
-                {user.displayName}
-              </span>
+              <Link
+                to="/profile"
+                aria-label="Your profile"
+                className="flex items-center gap-2 rounded-full py-0.5 pr-2 pl-0.5 hover:bg-ink-100"
+              >
+                <Avatar user={user} size="sm" />
+                <span className="hidden text-sm font-medium text-ink-700 sm:inline">
+                  {user.displayName}
+                </span>
+              </Link>
               <RoleBadge role={user.role} />
               <Button
                 variant="ghost"

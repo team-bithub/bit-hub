@@ -10,6 +10,7 @@ import { threadsRouter } from './routes/threads.js';
 import { votesRouter } from './routes/votes.js';
 import { eventsRouter } from './routes/events.js';
 import { adminContentRouter, sponsorRouter } from './routes/adminContent.js';
+import { profileRouter } from './routes/profile.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 
 /** Everything the app needs from outside, so tests can swap in fakes. */
@@ -17,6 +18,8 @@ export interface AppDeps {
   config: AppConfig;
   aiChecker: AiImageChecker;
   idCards: IdCardStore;
+  /** Profile pictures; same interface as the ID card store, its own bucket. */
+  avatars: IdCardStore;
 }
 
 export function createApp(deps: AppDeps): Express {
@@ -38,6 +41,7 @@ export function createApp(deps: AppDeps): Express {
   app.use('/api/votes', votesRouter(deps));
   app.use('/api/events', eventsRouter(deps));
   app.use('/api/sponsor', sponsorRouter());
+  app.use('/api', profileRouter(deps));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

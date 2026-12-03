@@ -61,6 +61,10 @@ Open pages check for changes in the background: a question every 10 seconds, lis
 - **Profanity filter.** A post with offensive language is never published. The first offence gives a **1-minute timeout**; a repeat within 30 days restricts the member from posting for **1 day**.
 - Admins see every blocked post and can **unfreeze** a member early or extend a restriction.
 
+### Profiles
+
+Every member has a profile page (click your picture in the top bar, or anyone's name on a post) with their role, join date, questions, answers and votes received. On your own profile you can change your display name and upload a profile picture; it's cropped to a square in the browser and shown next to your posts. Admins can remove an unsuitable picture.
+
 ### Events
 
 <img src="docs/images/04-events.png" alt="The Events page with open, upcoming and past events" width="860" />

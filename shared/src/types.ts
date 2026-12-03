@@ -5,6 +5,23 @@ export interface PublicUser {
   id: string;
   displayName: string;
   role: Role;
+  /**
+   * Version of the profile picture (changes on every upload), or null/absent for none.
+   * The image is at `/api/users/:id/avatar?v=<avatar>`.
+   */
+  avatar?: string | null;
+}
+
+/** GET /api/users/:id: a member's public profile. */
+export interface ProfileView {
+  user: PublicUser;
+  joinedAt: string;
+  questions: number;
+  answers: number;
+  /** Sum of the votes on their questions and answers. */
+  score: number;
+  /** Their latest questions the viewer is allowed to see. */
+  recent: { id: string; title: string; score: number; answerCount: number; createdAt: string }[];
 }
 
 /** The signed-in user's own view of themselves (still no PII). */

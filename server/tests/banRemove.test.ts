@@ -122,6 +122,7 @@ describe('remove', () => {
       id: '',
       displayName: 'Deleted user',
       role: 'student',
+      avatar: null,
     });
     expect(view.body.thread.score).toBe(1);
     expect(view.body.answers[0].author.displayName).toBe('Deleted user');

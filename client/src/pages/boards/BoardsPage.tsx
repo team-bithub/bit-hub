@@ -18,6 +18,7 @@ import { Alert } from '../../components/ui/Alert';
 import { Button } from '../../components/ui/Button';
 import { Card, SectionHeader } from '../../components/ui/Card';
 import { Input, Select, Textarea } from '../../components/ui/Input';
+import { Avatar } from '../../components/ui/Avatar';
 import { RoleBadge } from '../../components/ui/RoleBadge';
 import { PageSpinner } from '../../components/ui/Spinner';
 import { api, ApiRequestError, errorMessage } from '../../lib/api';
@@ -151,7 +152,10 @@ function ThreadRow({ thread }: { thread: ThreadSummary }) {
           <p className="font-medium text-ink-900">{thread.title}</p>
           <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-ink-500">
             <BoardTag tag={thread.tag} />
-            <span className="font-medium text-ink-700">{thread.author.displayName}</span>
+            <span className="flex items-center gap-1.5 font-medium text-ink-700">
+              {thread.author.id && <Avatar user={thread.author} size="xs" />}
+              {thread.author.displayName}
+            </span>
             {thread.author.id && <RoleBadge role={thread.author.role} />}
             <span>{formatRelative(thread.createdAt)}</span>
           </div>

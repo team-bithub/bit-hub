@@ -28,6 +28,7 @@ async function init(): Promise<Express> {
     config: toAppConfig(env),
     aiChecker: aiImageCheckerFromEnv(env),
     idCards: gridFsIdCardStore(),
+    avatars: gridFsIdCardStore('avatars'),
   });
 }
 
