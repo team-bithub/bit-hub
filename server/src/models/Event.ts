@@ -7,6 +7,8 @@ const eventSchema = new Schema(
     description: { type: String, required: true, trim: true, maxlength: 5000 },
     startDate: { type: Date, required: true },
     endDate: { type: Date, required: true },
+    happensAt: { type: Date, default: null },
+    venue: { type: String, default: null, trim: true, maxlength: 120 },
     sponsorName: { type: String, default: null, trim: true, maxlength: 80 },
     createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
   },

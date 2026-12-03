@@ -32,6 +32,8 @@ async function makeEvent(
     description: '24-hour hackathon in the ISE seminar hall.',
     startDate: at(startOffset),
     endDate: at(endOffset),
+    happensAt: at(Math.max(startOffset, endOffset) + DAY),
+    venue: 'ISE seminar hall',
   }).expect(201);
   return res.body.id as string;
 }
@@ -46,6 +48,8 @@ describe('events', () => {
       description: 'Annual cultural fest.',
       startDate: at(0),
       endDate: at(DAY),
+      happensAt: at(2 * DAY),
+      venue: 'Main auditorium',
     };
 
     await post(student.auth, '/api/events', body).expect(403);
@@ -56,6 +60,8 @@ describe('events', () => {
       status: 'open',
       registrationCount: 0,
       registered: false,
+      venue: 'Main auditorium',
+      happensAt: body.happensAt,
     });
 
     const backwards = await post(admin.auth, '/api/events', {
@@ -65,6 +71,12 @@ describe('events', () => {
     }).expect(400);
     expect(backwards.body.error.code).toBe('VALIDATION_ERROR');
     await post(admin.auth, '/api/events', { ...body, startDate: 'not a date' }).expect(400);
+    // The event itself can't be before registration opens, and needs a venue.
+    const early = await post(admin.auth, '/api/events', { ...body, happensAt: at(-DAY) });
+    expect(early.status).toBe(400);
+    expect(JSON.stringify(early.body)).toMatch(/before registration opens/);
+    await post(admin.auth, '/api/events', { ...body, venue: '' }).expect(400);
+    await post(admin.auth, '/api/events', { ...body, happensAt: undefined }).expect(400);
     await request(app).get('/api/events').expect(401);
   });
 

@@ -27,6 +27,8 @@ const event: EventView = {
   registrationCount: 2,
   registered: false,
   sponsorName: null,
+  happensAt: null,
+  venue: null,
 };
 const stats: EventStats = {
   eventId: 'e1',
@@ -73,6 +75,9 @@ describe('Admin › Events', () => {
     // Date inputs are set directly: typing into them is slow and adds nothing.
     setDate('Registration opens', opens);
     setDate('Registration closes', closes);
+    const happens = new Date(2030, 0, 13, 10, 0);
+    setDate('Event date and time', happens);
+    await user.type(screen.getByLabelText('Venue'), 'ISE seminar hall');
     await user.click(screen.getByRole('button', { name: 'Create event' }));
 
     expect(post).toHaveBeenCalledWith('/events', {
@@ -80,6 +85,8 @@ describe('Admin › Events', () => {
       description: '24-hour hackathon in the ISE block.',
       startDate: opens.toISOString(),
       endDate: closes.toISOString(),
+      happensAt: happens.toISOString(),
+      venue: 'ISE seminar hall',
       sponsorName: null,
     });
     expect(await screen.findByText('Event created.')).toBeInTheDocument();
@@ -95,7 +102,27 @@ describe('Admin › Events', () => {
     setDate('Registration closes', new Date(2000, 0, 1, 10, 0));
     await user.click(screen.getByRole('button', { name: 'Create event' }));
     expect(post).not.toHaveBeenCalled();
-    expect(screen.getByText('endDate must be after startDate')).toBeInTheDocument();
+    expect(screen.getByText('Registration must close after it opens')).toBeInTheDocument();
+  });
+
+  it('edits an event, including its date and venue', async () => {
+    mockGet({ '/events': { items: [{ ...event, venue: 'Old hall', happensAt: event.endDate }] } });
+    put.mockResolvedValue({ data: { ...event, title: 'Hackathon 2026 (moved)' } });
+    renderIn(<EventsTab />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Edit' }));
+    expect(screen.getByLabelText('Title')).toHaveValue(event.title);
+    const venue = screen.getByLabelText('Venue');
+    expect(venue).toHaveValue('Old hall');
+    await user.clear(venue);
+    await user.type(venue, 'Main auditorium');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(put).toHaveBeenCalledWith(
+      `/admin/events/${event.id}`,
+      expect.objectContaining({ venue: 'Main auditorium', title: event.title }),
+    );
+    expect(put.mock.calls[0]![1]).not.toHaveProperty('sponsorName');
+    expect(await screen.findByText('Saved “Hackathon 2026 (moved)”.')).toBeInTheDocument();
   });
 
   it('shows live stats for an event', async () => {

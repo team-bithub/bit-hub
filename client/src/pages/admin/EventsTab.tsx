@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { BarChart3, Megaphone, Plus, RefreshCw, Trash2, Users, X } from 'lucide-react';
+import { BarChart3, Megaphone, Pencil, Plus, RefreshCw, Trash2, Users, X } from 'lucide-react';
 import {
   createEventSchema,
+  updateEventSchema,
   EVENT_LIMITS,
   ROLES,
   type EventList,
@@ -28,17 +29,31 @@ export function toLocalInput(d: Date): string {
   return local.toISOString().slice(0, 16);
 }
 
-/** Create an event. The two dates are the registration window. */
-function CreateEventForm({ onCreated, onCancel }: { onCreated: () => void; onCancel: () => void }) {
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
-  // Default window: opens at the next full hour, closes a week later.
-  const [startDate, setStartDate] = useState(() =>
-    toLocalInput(new Date(Math.ceil(Date.now() / HOUR) * HOUR)),
+/**
+ * Create an event, or edit one when `event` is given. startDate/endDate are the registration
+ * window; happensAt and venue say when and where the event itself is.
+ */
+export function EventForm({
+  event,
+  onSaved,
+  onCancel,
+}: {
+  event?: EventView;
+  onSaved: (view: EventView) => void;
+  onCancel: () => void;
+}) {
+  const nextHour = Math.ceil(Date.now() / HOUR) * HOUR;
+  const local = (iso: string | null | undefined, fallback: number) =>
+    toLocalInput(iso ? new Date(iso) : new Date(fallback));
+  const [title, setTitle] = useState(event?.title ?? '');
+  const [description, setDescription] = useState(event?.description ?? '');
+  // Default window: opens at the next full hour, closes a week later; the event a day after.
+  const [startDate, setStartDate] = useState(() => local(event?.startDate, nextHour));
+  const [endDate, setEndDate] = useState(() => local(event?.endDate, nextHour + 7 * 24 * HOUR));
+  const [happensAt, setHappensAt] = useState(() =>
+    local(event?.happensAt, nextHour + 8 * 24 * HOUR),
   );
-  const [endDate, setEndDate] = useState(() =>
-    toLocalInput(new Date(Math.ceil(Date.now() / HOUR) * HOUR + 7 * 24 * HOUR)),
-  );
+  const [venue, setVenue] = useState(event?.venue ?? '');
   const [sponsorName, setSponsorName] = useState('');
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
@@ -48,19 +63,25 @@ function CreateEventForm({ onCreated, onCancel }: { onCreated: () => void; onCan
     e.preventDefault();
     setError(null);
     // datetime-local values are local time; new Date() reads them as such.
-    const parsed = createEventSchema.safeParse({
+    const fields = {
       title,
       description,
       startDate: startDate ? new Date(startDate) : '',
       endDate: endDate ? new Date(endDate) : '',
-      sponsorName,
-    });
+      happensAt: happensAt ? new Date(happensAt) : '',
+      venue,
+    };
+    const parsed = event
+      ? updateEventSchema.safeParse(fields)
+      : createEventSchema.safeParse({ ...fields, sponsorName });
     if (!parsed.success) {
       const errs: Record<string, string> = {};
       for (const issue of parsed.error.issues) {
         const key = String(issue.path[0]);
         errs[key] ??=
-          key.endsWith('Date') && issue.code !== 'custom' ? 'Pick a date and time' : issue.message;
+          (key.endsWith('Date') || key === 'happensAt') && issue.code !== 'custom'
+            ? 'Pick a date and time'
+            : issue.message;
       }
       setFieldErrors(errs);
       return;
@@ -68,12 +89,16 @@ function CreateEventForm({ onCreated, onCancel }: { onCreated: () => void; onCan
     setFieldErrors({});
     setSaving(true);
     try {
-      await api.post<EventView>('/events', {
+      const body = {
         ...parsed.data,
         startDate: parsed.data.startDate.toISOString(),
         endDate: parsed.data.endDate.toISOString(),
-      });
-      onCreated();
+        happensAt: parsed.data.happensAt.toISOString(),
+      };
+      const res = event
+        ? await api.put<EventView>(`/admin/events/${event.id}`, body)
+        : await api.post<EventView>('/events', body);
+      onSaved(res.data);
     } catch (err) {
       if (err instanceof ApiRequestError) setFieldErrors(err.fieldErrors());
       setError(errorMessage(err));
@@ -86,7 +111,7 @@ function CreateEventForm({ onCreated, onCancel }: { onCreated: () => void; onCan
     <Card className="p-4">
       <form onSubmit={(e) => void submit(e)} className="space-y-4" noValidate>
         <div className="flex items-center justify-between">
-          <h3 className="font-semibold">New event</h3>
+          <h3 className="font-semibold">{event ? 'Edit event' : 'New event'}</h3>
           <Button
             variant="ghost"
             size="sm"
@@ -109,8 +134,26 @@ function CreateEventForm({ onCreated, onCancel }: { onCreated: () => void; onCan
           maxLength={EVENT_LIMITS.DESCRIPTION_MAX}
           onChange={(e) => setDescription(e.target.value)}
           error={fieldErrors.description}
-          hint="Where, when and who it is for."
+          hint="What it is and who it is for."
         />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Input
+            label="Event date and time"
+            type="datetime-local"
+            value={happensAt}
+            min={startDate}
+            onChange={(e) => setHappensAt(e.target.value)}
+            error={fieldErrors.happensAt}
+          />
+          <Input
+            label="Venue"
+            placeholder="e.g. ISE seminar hall"
+            value={venue}
+            maxLength={EVENT_LIMITS.VENUE_MAX}
+            onChange={(e) => setVenue(e.target.value)}
+            error={fieldErrors.venue}
+          />
+        </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <Input
             label="Registration opens"
@@ -128,22 +171,24 @@ function CreateEventForm({ onCreated, onCancel }: { onCreated: () => void; onCan
             error={fieldErrors.endDate}
           />
         </div>
-        <Input
-          label="Sponsored by (optional)"
-          placeholder="e.g. IEEE BIT"
-          value={sponsorName}
-          maxLength={EVENT_LIMITS.SPONSOR_NAME_MAX}
-          onChange={(e) => setSponsorName(e.target.value)}
-          error={fieldErrors.sponsorName}
-          hint="Sponsored events are listed first with a badge. At most two at a time."
-        />
+        {!event && (
+          <Input
+            label="Sponsored by (optional)"
+            placeholder="e.g. IEEE BIT"
+            value={sponsorName}
+            maxLength={EVENT_LIMITS.SPONSOR_NAME_MAX}
+            onChange={(e) => setSponsorName(e.target.value)}
+            error={fieldErrors.sponsorName}
+            hint="Sponsored events are listed first with a badge. At most two at a time."
+          />
+        )}
         {error && <Alert tone="error" title={error} />}
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onCancel}>
             Cancel
           </Button>
           <Button type="submit" loading={saving}>
-            Create event
+            {event ? 'Save changes' : 'Create event'}
           </Button>
         </div>
       </form>
@@ -255,6 +300,7 @@ function EventRow({
   const [showStats, setShowStats] = useState(false);
   const [showAttendees, setShowAttendees] = useState(false);
   const [editingSponsor, setEditingSponsor] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [count, setCount] = useState(event.registrationCount);
   useEffect(() => setCount(event.registrationCount), [event.registrationCount]);
   const [confirming, setConfirming] = useState(false);
@@ -282,11 +328,27 @@ function EventRow({
             <EventStatusBadge status={event.status} />
             {event.sponsorName && <SponsorBadge name={event.sponsorName} />}
           </div>
+          {event.happensAt && (
+            <p className="mt-1 text-sm text-ink-700">
+              {formatDateTime(event.happensAt)}
+              {event.venue && ` · ${event.venue}`}
+            </p>
+          )}
           <p className="mt-1 text-xs text-ink-500">
-            {formatDateTime(event.startDate)} – {formatDateTime(event.endDate)} · {count} registered
+            Registration {formatDateTime(event.startDate)} – {formatDateTime(event.endDate)} ·{' '}
+            {count} registered
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="secondary"
+            size="sm"
+            aria-expanded={editing}
+            icon={<Pencil className="size-4" aria-hidden />}
+            onClick={() => setEditing((s) => !s)}
+          >
+            Edit
+          </Button>
           <Button
             variant="secondary"
             size="sm"
@@ -339,6 +401,16 @@ function EventRow({
         </div>
       </div>
       {error && <Alert tone="error" title={error} />}
+      {editing && (
+        <EventForm
+          event={event}
+          onCancel={() => setEditing(false)}
+          onSaved={(v) => {
+            setEditing(false);
+            onChanged(`Saved “${v.title}”.`);
+          }}
+        />
+      )}
       {editingSponsor && (
         <SponsorEditor
           event={event}
@@ -419,9 +491,9 @@ export function EventsTab() {
         }
       />
       {creating && (
-        <CreateEventForm
+        <EventForm
           onCancel={() => setCreating(false)}
-          onCreated={() => {
+          onSaved={() => {
             setCreating(false);
             setNotice('Event created.');
             refresh();

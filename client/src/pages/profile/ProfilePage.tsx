@@ -46,7 +46,7 @@ export async function shrinkPicture(file: File): Promise<Blob> {
 
 function NameForm({ current, onSaved }: { current: string; onSaved: () => void }) {
   const [name, setName] = useState(current);
-  useEffect(() => setName(current), [current]);
+  // Starts from the saved name; the page remounts this form (key) after a rename.
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -226,7 +226,8 @@ export function ProfilePage() {
   const id = param ?? me?.id ?? '';
   const own = id === me?.id;
   const { data, error, reload } = useApi(
-    () => api.get<ProfileView>(`/users/${id}`).then((r) => r.data),
+    // Until the signed-in user is known, /profile has no id to load.
+    () => (id ? api.get<ProfileView>(`/users/${id}`).then((r) => r.data) : Promise.resolve(null)),
     [id],
   );
   const [notice, setNotice] = useState<string | null>(null);
@@ -299,6 +300,7 @@ export function ProfilePage() {
           <SectionHeader title="Edit profile" description="Sign-in still uses your e-mail." />
           <PictureForm profile={user} onSaved={(m) => void saved(m)} />
           <NameForm
+            key={user.displayName}
             current={user.displayName}
             onSaved={() => void saved('Display name updated.')}
           />

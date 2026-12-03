@@ -30,6 +30,8 @@ async function makeEvent(
     description: '24-hour hackathon in the ISE seminar hall.',
     startDate: at(start),
     endDate: at(end),
+    happensAt: at(Math.max(start, end) + DAY),
+    venue: 'ISE seminar hall',
     ...extra,
   });
   return res;
@@ -89,6 +91,34 @@ describe('attendees (admin)', () => {
     }).expect(404);
     await post(admin.auth, `/api/admin/events/${id}/attendees`, { userId: 'nope' }).expect(400);
     await get(admin.auth, `/api/admin/events/${'b'.repeat(24)}/attendees`).expect(404);
+  });
+});
+
+describe('edit event (admin)', () => {
+  it('changes the details, date and venue, keeping registrations', async () => {
+    const admin = await createUser('admin');
+    const student = await createUser('student');
+    const id = (await makeEvent(admin.auth, -DAY, DAY)).body.id as string;
+    await post(student.auth, `/api/events/${id}/register`).expect(201);
+    const body = {
+      title: 'Hackathon 2027 (new hall)',
+      description: '24-hour hackathon, moved to the main auditorium.',
+      startDate: at(-DAY),
+      endDate: at(2 * DAY),
+      happensAt: at(3 * DAY),
+      venue: 'Main auditorium',
+    };
+    await put(student.auth, `/api/admin/events/${id}`, body).expect(403);
+    const res = await put(admin.auth, `/api/admin/events/${id}`, body).expect(200);
+    expect(res.body).toMatchObject({
+      title: body.title,
+      venue: 'Main auditorium',
+      happensAt: body.happensAt,
+      registrationCount: 1,
+    });
+    await put(admin.auth, `/api/admin/events/${id}`, { ...body, happensAt: at(-2 * DAY) }).expect(
+      400,
+    );
   });
 });
 

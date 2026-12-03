@@ -90,6 +90,8 @@ export const EVENT_LIMITS = {
   DESCRIPTION_MIN: 10,
   DESCRIPTION_MAX: 5000,
   SPONSOR_NAME_MAX: 80,
+  VENUE_MIN: 2,
+  VENUE_MAX: 120,
 } as const;
 
 /** At most this many events that haven't closed yet can be sponsored at once. */
@@ -104,23 +106,45 @@ const sponsorNameField = z
   .transform((v) => v || null);
 
 /** POST /api/events (admin). Dates are ISO strings; endDate must be after startDate. */
-export const createEventSchema = z
-  .object({
-    title: z.string().trim().min(EVENT_LIMITS.TITLE_MIN).max(EVENT_LIMITS.TITLE_MAX),
-    description: z
-      .string()
-      .trim()
-      .min(EVENT_LIMITS.DESCRIPTION_MIN)
-      .max(EVENT_LIMITS.DESCRIPTION_MAX),
-    startDate: z.coerce.date(),
-    endDate: z.coerce.date(),
-    sponsorName: sponsorNameField,
-  })
-  .refine((e) => e.endDate > e.startDate, {
-    message: 'endDate must be after startDate',
-    path: ['endDate'],
-  });
+const eventFields = z.object({
+  title: z.string().trim().min(EVENT_LIMITS.TITLE_MIN).max(EVENT_LIMITS.TITLE_MAX),
+  description: z
+    .string()
+    .trim()
+    .min(EVENT_LIMITS.DESCRIPTION_MIN)
+    .max(EVENT_LIMITS.DESCRIPTION_MAX),
+  /** Registration window. */
+  startDate: z.coerce.date(),
+  endDate: z.coerce.date(),
+  /** When the event itself takes place. */
+  happensAt: z.coerce.date(),
+  venue: z
+    .string()
+    .trim()
+    .min(EVENT_LIMITS.VENUE_MIN, { message: 'Say where it happens' })
+    .max(EVENT_LIMITS.VENUE_MAX),
+});
+
+type EventDates = Pick<z.infer<typeof eventFields>, 'startDate' | 'endDate' | 'happensAt'>;
+const datesInOrder = <T extends z.ZodType<EventDates>>(schema: T) =>
+  schema
+    .refine((e) => e.endDate > e.startDate, {
+      message: 'Registration must close after it opens',
+      path: ['endDate'],
+    })
+    .refine((e) => e.happensAt >= e.startDate, {
+      message: "The event can't happen before registration opens",
+      path: ['happensAt'],
+    });
+
+export const createEventSchema = datesInOrder(
+  eventFields.extend({ sponsorName: sponsorNameField }),
+);
 export type CreateEventInput = z.infer<typeof createEventSchema>;
+
+/** PUT /api/admin/events/:id: edit the details; the sponsor has its own endpoint. */
+export const updateEventSchema = datesInOrder(eventFields);
+export type UpdateEventInput = z.infer<typeof updateEventSchema>;
 
 /** PUT /api/admin/events/:id/sponsor. null removes the sponsor. */
 export const eventSponsorSchema = z.object({ sponsorName: sponsorNameField });
@@ -158,6 +182,9 @@ export interface EventView {
   registered: boolean;
   /** Set on a sponsored event; sponsored events are listed first. */
   sponsorName: string | null;
+  /** When and where the event takes place; null on events created before these existed. */
+  happensAt: string | null;
+  venue: string | null;
 }
 
 /** GET /api/admin/events/:id/attendees: who registered, with their account name and e-mail. */

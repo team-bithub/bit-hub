@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { CalendarDays, CircleCheck, Users } from 'lucide-react';
+import { CalendarDays, CircleCheck, Clock, MapPin, Users } from 'lucide-react';
 import { eventStatusAt, type EventList, type EventStatus, type EventView } from '@bithub/shared';
 import { useAuth } from '../../auth/AuthContext';
 import { Alert } from '../../components/ui/Alert';
@@ -130,13 +130,33 @@ function EventCard({
           <SponsorBadge name={event.sponsorName} />
         </div>
       )}
+      {(event.happensAt || event.venue) && (
+        <dl className="space-y-1 text-sm font-medium text-ink-800">
+          {event.happensAt && (
+            <div className="flex items-center gap-2">
+              <CalendarDays className="size-4 text-accent-700" aria-hidden />
+              <dt className="sr-only">When</dt>
+              <dd>
+                <time dateTime={event.happensAt}>{formatDateTime(event.happensAt)}</time>
+              </dd>
+            </div>
+          )}
+          {event.venue && (
+            <div className="flex items-center gap-2">
+              <MapPin className="size-4 text-accent-700" aria-hidden />
+              <dt className="sr-only">Where</dt>
+              <dd className="break-words">{event.venue}</dd>
+            </div>
+          )}
+        </dl>
+      )}
       <p className="text-sm break-words whitespace-pre-wrap text-ink-700">{event.description}</p>
       <dl className="space-y-1 text-xs text-ink-500">
         <div className="flex items-center gap-1.5">
-          <CalendarDays className="size-3.5" aria-hidden />
+          <Clock className="size-3.5" aria-hidden />
           <dt className="sr-only">Registration window</dt>
           <dd>
-            <time dateTime={event.startDate}>{formatDateTime(event.startDate)}</time> –{' '}
+            Registration <time dateTime={event.startDate}>{formatDateTime(event.startDate)}</time> –{' '}
             <time dateTime={event.endDate}>{formatDateTime(event.endDate)}</time>
           </dd>
         </div>

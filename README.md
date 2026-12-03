@@ -69,7 +69,7 @@ Every member has a profile page (click your picture in the top bar, or anyone's 
 
 <img src="docs/images/04-events.png" alt="The Events page with open, upcoming and past events" width="860" />
 
-Events have a registration window and are grouped into _open_, _coming up_ and _past_. Members register or cancel with one click; the attendee list takes their name and college e-mail from their account, so there's no form to fill. Up to two events can be marked _sponsored_: they carry a “Sponsored by …” badge and are listed first. Admins watch live statistics (registrations by role, per day and the latest sign-ups), see the attendee list with a CSV download, and can register or unregister anyone at any time, even after registration has closed.
+Each event shows when and where it takes place, plus a registration window; events are grouped into _open_, _coming up_ and _past_, and admins can edit an event's details at any time. Members register or cancel with one click; the attendee list takes their name and college e-mail from their account, so there's no form to fill. Up to two events can be marked _sponsored_: they carry a “Sponsored by …” badge and are listed first. Admins watch live statistics (registrations by role, per day and the latest sign-ups), see the attendee list with a CSV download, and can register or unregister anyone at any time, even after registration has closed.
 
 ### Admin dashboard
 
