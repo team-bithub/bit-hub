@@ -9,10 +9,12 @@ function Logo() {
   return (
     <Link
       to="/"
-      className="flex shrink-0 items-center gap-2 font-semibold tracking-tight whitespace-nowrap text-ink-900"
+      className="flex shrink-0 items-center gap-2 tracking-tight whitespace-nowrap text-ink-900"
     >
       <img src="/favicon.svg" alt="" className="size-7" />
-      BIT HUB
+      <span>
+        <span className="font-bold">BIT</span> <span className="text-ink-600">HUB</span>
+      </span>
     </Link>
   );
 }
