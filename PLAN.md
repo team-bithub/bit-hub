@@ -10,9 +10,9 @@ BIT HUB is a verified-only, board-style Q&A platform for BIT (students, teachers
 - **Client**: React + TypeScript + Vite + Tailwind + Lucide, React Router, Axios, a small auth context (JWT in localStorage; an httpOnly cookie is a possible later upgrade, noted in the report).
 - **Server**: Node + Express (TypeScript), Mongoose, JWT, bcrypt, Multer, zod for validation.
 - **DB**: MongoDB Atlas (free tier).
-- **ID card images**: stored in a private Cloudinary bucket (or MongoDB GridFS), never on the server disk, because Render's free tier has an ephemeral filesystem. Images are served only through an admin-guarded route.
+- **ID card images**: stored in a private Cloudinary bucket (or MongoDB GridFS), never on the server disk, because a hosted server has no lasting disk. Images are served only through an admin-guarded route.
 - **AI image check**: external AI-image-detection API behind one wrapper `server/src/services/aiImageCheck.ts` returning an AI-likelihood %. Over 90% means reject. The key is read from `.env`.
-- **Deploy** (later): client on Vercel, server on Render, DB on Atlas.
+- **Deploy**: one Vercel project serves the client and runs the API as a Vercel Function at `/api`; DB on Atlas. (Changed from "server on Render" on 3 Dec 2026: no cold-start sleep, one address, no CORS.)
 
 ### Middleware chains (per route group)
 | Route group | Chain |

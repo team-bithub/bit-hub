@@ -2,7 +2,7 @@ import { Readable } from 'node:stream';
 import mongoose, { mongo } from 'mongoose';
 
 /**
- * Where ID card images live. Never the server disk: Render's free tier wipes it on redeploy.
+ * Where ID card images live. Never the server disk: a Vercel Function has no lasting disk.
  * The default is MongoDB GridFS (same Atlas cluster, no extra account). A Cloudinary store can
  * implement the same interface later without touching any route.
  */

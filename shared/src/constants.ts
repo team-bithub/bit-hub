@@ -31,7 +31,9 @@ export const MODERATION = {
 export const AI_REJECT_THRESHOLD = 90;
 
 export const ID_CARD = {
-  MAX_BYTES: 5 * 1024 * 1024,
+  /** Vercel Functions refuse request bodies over 4.5 MB, so the photo stays under that. */
+  MAX_BYTES: 4 * 1024 * 1024,
+  MAX_MB: 4,
   MIME_TYPES: ['image/jpeg', 'image/png', 'image/webp'] as const,
   /** Multipart field name the client must use. */
   FIELD: 'idCard',

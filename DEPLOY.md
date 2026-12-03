@@ -1,76 +1,67 @@
 # Deploying BIT HUB
 
-The client runs on **Vercel**, the API on **Render**, and the database on **MongoDB Atlas**, all on free plans. Budget about 45 minutes the first time. Do the steps in order: each one needs a value from the one before.
+Everything runs on **one Vercel project**: the React pages are static files, and the API runs as a Vercel Function at `/api` on the same address. The database is **MongoDB Atlas** and the AI ID-card check is **Sightengine**. All are on free plans. Budget about 30 minutes the first time, and do the steps in order.
 
-| Piece | Where | Config in this repo |
-|---|---|---|
-| Database | MongoDB Atlas (M0 free cluster) | none |
-| API (`server/`) | Render web service | `render.yaml` |
-| Client (`client/`) | Vercel project | `vercel.json` |
-| AI ID-card check | Sightengine | none |
+| Piece             | Where                                                   | Config in this repo                       |
+| ----------------- | ------------------------------------------------------- | ----------------------------------------- |
+| Pages (`client/`) | Vercel, static files                                    | `vercel.json`                             |
+| API (`server/`)   | Vercel Function `api/index.mjs`, Mumbai region (`bom1`) | `vercel.json`, `server/src/serverless.ts` |
+| Database          | MongoDB Atlas (M0 free cluster)                         | none                                      |
+| AI ID-card check  | Sightengine                                             | none                                      |
 
-Keep every secret (database password, Sightengine secret) out of Git, chats and screenshots. Paste them only into the Atlas, Render and Vercel dashboards and your local `server/.env`, which Git ignores.
+Keep every secret (database password, JWT secret, Sightengine secret) out of Git, chats and screenshots. Paste them only into the Atlas and Vercel dashboards and your local `server/.env`, which Git ignores.
 
 ## 1. Database: MongoDB Atlas
 
-1. Sign in at [cloud.mongodb.com](https://cloud.mongodb.com) and create a project, e.g. `bit-hub`.
-2. **Create a cluster**: choose **M0 (free)**, provider AWS, region **Mumbai (ap-south-1)**.
-3. **Database Access** › Add New Database User: username `bithub-api`, *Autogenerate Secure Password* (copy it now), role **Read and write to any database**.
-4. **Network Access** › Add IP Address › **Allow access from anywhere** (`0.0.0.0/0`). Render's free plan has no fixed IP address, so Atlas cannot list it; the database password protects it instead.
-5. **Connect** › Drivers › copy the connection string. Put the password in, and add the database name `bithub` before the `?`:
+1. Sign in at [cloud.mongodb.com](https://cloud.mongodb.com) and create a project, e.g. `BIT-HUB`. Each project gets one free cluster.
+2. **Create a cluster**: choose **Free (M0)**, provider **AWS**, region **Mumbai (ap-south-1)**. That's next to the API's Vercel region, so each database call is quick. If you pick another region, change `regions` in `vercel.json` to the nearest [Vercel region](https://vercel.com/docs/regions).
+3. Create the **database user** Atlas offers (or **Database Access** › Add New Database User). Copy the password now.
+4. **Database & Network Access** › **IP Access List** › Add IP Address › **Allow access from anywhere** (`0.0.0.0/0`), not temporary. Vercel Functions have no fixed IP address, so Atlas cannot list them; the database password protects it instead.
+5. **Connect** › Drivers › Node.js › copy the connection string. Put the password in (no `<` `>`), and add the database name `bithub` before the `?`:
 
    ```
-   mongodb+srv://bithub-api:<password>@<cluster>.mongodb.net/bithub?retryWrites=true&w=majority
+   mongodb+srv://<user>:<password>@<cluster>.mongodb.net/bithub?retryWrites=true&w=majority
    ```
 
-   This is your **`MONGODB_URI`**.
+   This is your **`MONGODB_URI`**. If the password contains `@ : / ? # %`, generate a new one without them.
 
 ## 2. AI check: Sightengine
 
-1. Create a free account at [sightengine.com](https://sightengine.com).
+1. Create a free account at [sightengine.com](https://sightengine.com). If asked which models you want, tick **AI & deepfake detection** (the API calls it `genai`).
 2. Dashboard › **API keys**: copy the **API user** and **API secret**.
 
 The free plan has a monthly limit on checks. If a check fails or the limit is reached, sign-up still goes through with "AI check unavailable" on the admin's approval card, and the admin judges the ID card alone.
 
-## 3. API: Render
+## 3. A JWT secret
 
-1. Sign in at [render.com](https://render.com) with GitHub and allow access to `team-bithub/bit-hub`.
-2. **New** › **Blueprint** › pick the `bit-hub` repo. Render reads `render.yaml` and proposes the `bit-hub-api` web service.
-3. It asks for the values marked `sync: false`:
+Sign-in tokens are signed with a secret of at least 32 characters. Generate one on your computer:
 
-   | Key | Value |
-   |---|---|
-   | `MONGODB_URI` | the string from step 1 |
-   | `CLIENT_ORIGIN` | `https://placeholder.invalid` for now; the real URL comes in step 5 |
-   | `SIGHTENGINE_API_USER` | from step 2 |
-   | `SIGHTENGINE_API_SECRET` | from step 2 |
+```bash
+node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
+```
 
-   `JWT_SECRET` is generated by Render; leave it alone. `NODE_ENV=production` is already set.
-4. **Apply**. The first build takes a few minutes. When it's live, open `https://<your-service>.onrender.com/api/health`. It should say `{"ok":true}`.
-5. If the deploy fails, open **Logs**. A missing or wrong value is printed by name, e.g. `MONGODB_URI: MONGODB_URI is required in production`.
+Copy the output. Changing it later signs everyone out.
 
-The free plan sleeps after 15 minutes without traffic, so the first request after that takes about a minute. Open the health URL before a demo to wake it.
+## 4. Vercel
 
-## 4. Client: Vercel
+1. Sign in at [vercel.com](https://vercel.com) with GitHub. **Add New** › **Project** › import `team-bithub/bit-hub`. If it isn't listed, use **Adjust GitHub App Permissions** to give Vercel the `team-bithub` organisation's `bit-hub` repository.
+2. **Framework Preset: Other**. Leave **Root Directory** as the repo root, and leave the build and output settings alone: `vercel.json` sets them.
+3. **Environment Variables**: add these five. If Vercel lets you choose environments, tick **Production** only, so preview deployments of pull requests can't reach the real database.
 
-1. Sign in at [vercel.com](https://vercel.com) with GitHub. **Add New** › **Project** › import `team-bithub/bit-hub`.
-2. Leave **Root Directory** as the repo root. `vercel.json` sets the build command, the `client/dist` output and the page routing. If Vercel suggests a framework preset, choose **Other**.
-3. **Environment Variables**: add
+   | Key                      | Value         |
+   | ------------------------ | ------------- |
+   | `MONGODB_URI`            | from step 1   |
+   | `JWT_SECRET`             | from step 3   |
+   | `AI_CHECK_PROVIDER`      | `sightengine` |
+   | `SIGHTENGINE_API_USER`   | from step 2   |
+   | `SIGHTENGINE_API_SECRET` | from step 2   |
 
-   | Key | Value |
-   |---|---|
-   | `VITE_API_URL` | `https://<your-service>.onrender.com/api` |
+   Don't set `VITE_API_URL` or `CLIENT_ORIGIN`: the pages and the API share one address, so neither is needed. The API applies production rules by itself.
 
-4. **Deploy**. You get a URL like `https://bit-hub.vercel.app`.
+4. **Deploy**. The first build takes 2–3 minutes. You get an address like `https://bit-hub.vercel.app`.
+5. Open `https://<your-address>/api/health`. It should say `{"ok":true}`. If it says _The server could not start_, open the project's **Logs**: a missing or wrong setting is named there, e.g. `JWT_SECRET: JWT_SECRET must be at least 32 characters`. Fix it under **Settings › Environment Variables**, then **Deployments › ⋯ › Redeploy**.
 
-## 5. Connect the two
-
-1. Render › `bit-hub-api` › **Environment**: set `CLIENT_ORIGIN` to the Vercel URL, e.g. `https://bit-hub.vercel.app`, exactly as the browser shows it, with **no trailing slash**. Save; Render redeploys.
-2. Open the Vercel URL. The login page loads. Signing in fails until the first admin exists (next step).
-
-If the browser console says *blocked by CORS policy*, `CLIENT_ORIGIN` doesn't match the address in the address bar.
-
-## 6. Create the first admin
+## 5. Create the first admin
 
 Sign-ups need an admin to approve them, and the demo accounts never exist in production. Create the admin from your own computer against Atlas:
 
@@ -82,17 +73,21 @@ Sign-ups need an admin to approve them, and the demo accounts never exist in pro
    ```
 
    It asks for e-mail, real name, phone and display name, then the password at a hidden prompt. The password needs at least 8 characters, with a letter and a digit. Running it again with the same e-mail resets that account to an active admin with the new password.
-3. Remove `MONGODB_URI` from `server/.env` afterwards if you want `npm run dev:server` to go back to the in-memory database.
 
-## 7. Check it end to end
+3. With `MONGODB_URI` set, `npm run dev:server` also uses Atlas instead of the in-memory database with demo accounts. Put `#` in front of that line when you want the demo database back.
+
+## 6. Check it end to end
 
 On the live site:
 
 1. Sign in as the admin. **Admin › Sponsor**: save a strip, and check that it shows on **Boards**.
-2. In a private window, **sign up** as a student with a real-looking ID card photo. The admin's **Approvals** tab shows it with an AI score, or "AI check unavailable".
+2. In a private window, **sign up** as a student with a real-looking ID card photo (4 MB at most). The admin's **Approvals** tab shows it with an AI score, or "AI check unavailable".
 3. Approve it, sign in as the student, ask a question and vote. Try a rude word: the post is blocked and a one-minute timeout starts.
 4. **Admin › Events**: create an event that's open now, register as the student, and watch the stats.
 
-## Updating
+## Good to know
 
-Both services deploy automatically on every push to `main`. Pull requests don't deploy to Render; Vercel gives each PR its own preview URL, which can't sign in because its address isn't `CLIENT_ORIGIN`.
+- **Updates**: every push to `main` deploys to production. Each pull request gets a preview address; with the variables set for Production only, its pages load but its API answers 503.
+- **No sleeping**: unlike an always-on free server, a function that hasn't run for a while starts in about a second, then connects to Atlas once and reuses the connection.
+- **ID card photos** are limited to 4 MB, because Vercel Functions refuse request bodies over 4.5 MB.
+- **Rate limiting** of sign-in counts attempts per running copy of the API. Vercel may run a few copies at busy times, so the limit is looser than 20 per 15 minutes; password hashing still slows guessing down.

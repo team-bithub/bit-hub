@@ -1,7 +1,7 @@
 /**
  * Creates the first admin (or promotes an existing account) in the database at MONGODB_URI.
  * Works against production: run it from your own computer with MONGODB_URI pointing at Atlas,
- * since Render's free tier has no shell.
+ * since the hosted API (a Vercel Function) has no shell.
  *
  *   npm run create-admin     (from the repo root)
  *

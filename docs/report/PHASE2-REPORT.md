@@ -36,7 +36,7 @@ Build a web platform where **only verified members of BIT** (students, teachers 
 | #    | Requirement                                                                                                                                                                                                                            | Where it is enforced                                 |
 | ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
 | FR1  | Sign-up by role. Students: e-mail must be `USN@bit-bangalore.edu.in`. Teachers: the college staff e-mail domain, and not a student's USN address. Alumni: any e-mail, old USN, always manual review                                    | `server/src/services/emailRules.ts`, register route  |
-| FR2  | Every sign-up uploads an ID card (JPEG/PNG/WebP, max 5 MB). An image judged over **90 %** likely to be AI-generated is refused                                                                                                         | `aiImageCheck.ts`, `AI_REJECT_THRESHOLD` in `shared` |
+| FR2  | Every sign-up uploads an ID card (JPEG/PNG/WebP, max 4 MB). An image judged over **90 %** likely to be AI-generated is refused                                                                                                         | `aiImageCheck.ts`, `AI_REJECT_THRESHOLD` in `shared` |
 | FR3  | New accounts are **pending** until an admin approves them; pending or rejected accounts cannot sign in                                                                                                                                 | login route, Admin › Approvals                       |
 | FR4  | Members are shown only by display name and role badge; real name, USN, phone, e-mail and ID card are visible to admins only                                                                                                            | response serialisers, `GET /admin/users/:id/pii`     |
 | FR5  | Threads and answers, each thread tagged _everyone_, _students_ or _teachers_; who may read and post on each board depends on role (table in 2.3)                                                                                       | `shared/src/audience.ts`, threads routes             |
@@ -74,10 +74,10 @@ A board a member cannot read behaves as if it does not exist: its threads return
 ### 3.1 Architecture
 
 ```
- Browser (React SPA on Vercel)
-        │  HTTPS, JSON, Authorization: Bearer <JWT>
+ Browser (React SPA, static files on Vercel)
+        │  HTTPS, JSON, Authorization: Bearer <JWT>, same address under /api
         ▼
- Express API (Node 22 on Render)
+ Express API (Vercel Function, Node 22, Mumbai region)
    helmet → CORS → JSON parser → route group middleware → controller
         │                         │
         ▼                         ▼
@@ -101,8 +101,8 @@ The code is one repository with three npm workspaces:
 | Back end       | Node.js, Express 5, TypeScript (ES modules)               | The MERN stack the team is learning; Express 5 passes async errors to the error handler |
 | Database       | MongoDB Atlas with Mongoose 9                             | Flexible documents, free tier, GridFS for images in the same cluster                    |
 | Validation     | zod 4                                                     | One schema gives both runtime validation and the TypeScript type                        |
-| Auth           | JWT + bcrypt                                              | Stateless sessions suit a free-tier host that sleeps                                    |
-| Uploads        | Multer (memory storage) → GridFS                          | Render's free tier wipes its disk on every deploy                                       |
+| Auth           | JWT + bcrypt                                              | Stateless sessions suit serverless functions                                            |
+| Uploads        | Multer (memory storage) → GridFS                          | Serverless functions have no lasting disk                                               |
 | AI image check | Sightengine _genai_ model behind an interface             | Swappable; a mock is used in development and tests                                      |
 | Testing        | Vitest, Supertest, mongodb-memory-server, Testing Library | Real database in tests without an external server                                       |
 
@@ -243,12 +243,12 @@ The sample data in these screenshots is from the local demo database.
 
 ## 6. Deployment
 
-| Part     | Host                                                | Notes                                                                                                                                                           |
-| -------- | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Database | MongoDB Atlas (free M0)                             | network access 0.0.0.0/0 because Render's free tier has no fixed IP; a dedicated database user                                                                  |
-| API      | Render web service (free), defined in `render.yaml` | `JWT_SECRET` generated by Render; health check on `/api/health`; the service sleeps after 15 minutes idle, so the first request after that takes about a minute |
-| Client   | Vercel, defined in `vercel.json`                    | `VITE_API_URL` points at the Render API; every path rewrites to `index.html` so deep links work                                                                 |
-| AI check | Sightengine                                         | API user and secret set only in Render's dashboard                                                                                                              |
+| Part     | Host                                                                          | Notes                                                                                                                                                                  |
+| -------- | ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Pages    | Vercel, static files from `client/dist`                                       | every path that isn't a file or `/api` rewrites to `index.html`, so deep links work                                                                                    |
+| API      | Vercel Function (`api/index.mjs` → `server/src/serverless.ts`), Mumbai region | the Express app and its database connection are created on the first request and reused while the function stays warm; same address as the pages, so no CORS is needed |
+| Database | MongoDB Atlas (free M0), AWS Mumbai                                           | network access 0.0.0.0/0 because Vercel Functions have no fixed IP; a dedicated database user                                                                          |
+| AI check | Sightengine                                                                   | API user and secret set only in Vercel's environment variables                                                                                                         |
 
 The step-by-step guide is `DEPLOY.md`. **[TODO]** Add the live URLs once deployed.
 
@@ -264,7 +264,7 @@ The step-by-step guide is `DEPLOY.md`. **[TODO]** Add the live URLs once deploye
 
 - The AI-image check is probabilistic; a real-looking forged ID still needs the admin's eye, which is why every account is approved by hand.
 - The JWT is kept in `localStorage`; an httpOnly cookie would protect it better against cross-site scripting.
-- The free hosting tiers sleep when idle, so the first request after a quiet period is slow.
+- Vercel Functions refuse request bodies over 4.5 MB, so ID card photos are limited to 4 MB, and the sign-in rate limit is counted per running copy of the function, so it is looser at busy times.
 - The profanity filter covers English and romanised Hindi and Kannada (e.g. typed as _chutiya_ or _sule_), but text in Devanagari or Kannada script is not checked at all, and the word lists are short.
 
 ### 7.2 Future work

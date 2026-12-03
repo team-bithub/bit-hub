@@ -21,7 +21,9 @@ const envSchema = z
       .min(32, { message: 'JWT_SECRET must be at least 32 characters' })
       .default(DEV_JWT_SECRET),
     JWT_EXPIRES_IN: z.string().default('7d'),
-    CLIENT_ORIGIN: z.string().default('http://localhost:5173'),
+    // Only needed when the client is served from another address than the API. On Vercel both
+    // share one address, so production leaves it unset and cross-origin requests are refused.
+    CLIENT_ORIGIN: z.string().trim().min(1).optional(),
     STUDENT_EMAIL_DOMAIN: domain.default(DEFAULT_STUDENT_EMAIL_DOMAIN),
     // BIT staff and students share a domain; the teacher rule also refuses USN addresses.
     STAFF_EMAIL_DOMAIN: domain.default(DEFAULT_STUDENT_EMAIL_DOMAIN),
@@ -71,7 +73,8 @@ export interface AppConfig {
   nodeEnv: Env['NODE_ENV'];
   jwtSecret: string;
   jwtExpiresIn: string;
-  clientOrigin: string;
+  /** Origin allowed to call the API from a browser, or false to allow none (same-origin only). */
+  clientOrigin: string | false;
   studentEmailDomain: string;
   staffEmailDomain: string;
   /** Turn off for tests. */
@@ -92,7 +95,8 @@ export function toAppConfig(env: Env): AppConfig {
     nodeEnv: env.NODE_ENV,
     jwtSecret: env.JWT_SECRET,
     jwtExpiresIn: env.JWT_EXPIRES_IN,
-    clientOrigin: env.CLIENT_ORIGIN,
+    clientOrigin:
+      env.CLIENT_ORIGIN ?? (env.NODE_ENV === 'production' ? false : 'http://localhost:5173'),
     studentEmailDomain: env.STUDENT_EMAIL_DOMAIN,
     staffEmailDomain: env.STAFF_EMAIL_DOMAIN,
     rateLimit: env.NODE_ENV !== 'test',
