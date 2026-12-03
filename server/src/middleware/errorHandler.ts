@@ -1,7 +1,7 @@
 import type { ErrorRequestHandler, RequestHandler } from 'express';
 import multer from 'multer';
 import { ZodError } from 'zod';
-import type { ApiError } from '@bithub/shared';
+import { ID_CARD, type ApiError } from '@bithub/shared';
 import { HttpError } from '../utils/HttpError.js';
 
 export const notFoundHandler: RequestHandler = (req, res) => {
@@ -26,7 +26,9 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
   }
   if (err instanceof multer.MulterError) {
     const message =
-      err.code === 'LIMIT_FILE_SIZE' ? 'ID card image must be 5 MB or smaller' : err.message;
+      err.code === 'LIMIT_FILE_SIZE'
+        ? `ID card image must be ${ID_CARD.MAX_MB} MB or smaller`
+        : err.message;
     return send(400, { code: 'ID_CARD_INVALID', message });
   }
   // Malformed JSON body from express.json().

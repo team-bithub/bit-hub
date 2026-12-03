@@ -36,9 +36,9 @@ export class ApiRequestError extends Error {
 }
 
 /**
- * Where the API lives. In development it is unset, so requests go to /api and Vite proxies them
- * to the server on :4000. In production (client on Vercel, server on Render) set VITE_API_URL to
- * the server's /api URL, e.g. https://bit-hub-api.onrender.com/api, and set the server's
+ * Where the API lives. Normally unset, so requests go to /api on the same address: in development
+ * Vite proxies /api to the server on :4000, and on Vercel /api is the API's own function. Set
+ * VITE_API_URL only if the API is ever hosted at another address, and then set the server's
  * CLIENT_ORIGIN to the client's URL so CORS allows it.
  */
 export const API_BASE_URL = (import.meta.env.VITE_API_URL || '/api').replace(/\/+$/, '');

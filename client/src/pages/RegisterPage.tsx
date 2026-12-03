@@ -134,7 +134,7 @@ export function RegisterPage() {
       return;
     }
     if (picked.size > ID_CARD.MAX_BYTES) {
-      setErrors((er) => ({ ...er, idCard: 'The photo must be 5 MB or smaller' }));
+      setErrors((er) => ({ ...er, idCard: `The photo must be ${ID_CARD.MAX_MB} MB or smaller` }));
       return;
     }
     setErrors((er) => ({ ...er, idCard: undefined }));
@@ -383,7 +383,7 @@ export function RegisterPage() {
               <span className="font-medium text-ink-900">
                 {file ? file.name : 'Choose a photo'}
               </span>
-              <span className="text-ink-500">JPEG, PNG or WebP, up to 5 MB</span>
+              <span className="text-ink-500">JPEG, PNG or WebP, up to {ID_CARD.MAX_MB} MB</span>
               <input
                 type="file"
                 accept={ID_CARD.MIME_TYPES.join(',')}

@@ -435,7 +435,7 @@ function toPostman(req) {
           key: req.file,
           type: 'file',
           src: [],
-          description: 'Pick a JPEG, PNG or WebP photo of the ID card (max 5 MB).',
+          description: 'Pick a JPEG, PNG or WebP photo of the ID card (max 4 MB).',
         },
       ],
     };
