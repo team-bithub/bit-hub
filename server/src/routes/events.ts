@@ -5,6 +5,7 @@ import {
   createEventSchema,
   eventStatusAt,
   EVENT_PAGE,
+  SPONSORED_EVENTS_MAX,
   type CreateEventInput,
   type EventList,
   type EventStatus,
@@ -27,7 +28,10 @@ export interface EventRow {
   description: string;
   startDate: Date;
   endDate: Date;
+  sponsorName?: string | null;
 }
+
+const EVENT_FIELDS = 'title description startDate endDate sponsorName';
 
 /** Registration is open from startDate to endDate, both inclusive. */
 export function eventStatus(
@@ -39,9 +43,31 @@ export function eventStatus(
 
 export async function findEvent(id: unknown): Promise<EventRow> {
   if (typeof id !== 'string' || !isValidObjectId(id)) throw notFound('Event');
-  const event = await Event.findById(id, 'title description startDate endDate').lean<EventRow>();
+  const event = await Event.findById(id, EVENT_FIELDS).lean<EventRow>();
   if (!event) throw notFound('Event');
   return event;
+}
+
+/**
+ * Refuses a new sponsor when SPONSORED_EVENTS_MAX events that haven't closed are already
+ * sponsored. Past events don't hold a slot. `except` is the event being changed.
+ */
+export async function assertSponsorSlot(endDate: Date, except?: Types.ObjectId) {
+  if (endDate.getTime() < Date.now()) {
+    throw new HttpError(409, 'CONFLICT', 'This event is over, so it can no longer be sponsored');
+  }
+  const taken = await Event.countDocuments({
+    sponsorName: { $nin: [null, ''] },
+    endDate: { $gte: new Date() },
+    ...(except ? { _id: { $ne: except } } : {}),
+  });
+  if (taken >= SPONSORED_EVENTS_MAX) {
+    throw new HttpError(
+      409,
+      'CONFLICT',
+      `${SPONSORED_EVENTS_MAX} events are already sponsored. Remove the sponsor from one of them first.`,
+    );
+  }
 }
 
 /** Adds registration counts and the user's own registration to a batch of events (2 queries). */
@@ -66,6 +92,7 @@ async function toViews(events: EventRow[], userId: Types.ObjectId): Promise<Even
     status: eventStatus(e, now),
     registrationCount: countOf.get(e._id.toString()) ?? 0,
     registered: registered.has(e._id.toString()),
+    sponsorName: e.sponsorName ?? null,
   }));
 }
 
@@ -98,12 +125,15 @@ export function eventsRouter({ config }: AppDeps): Router {
       const sort: Record<string, 1 | -1> =
         s === 'closed' ? { endDate: -1, _id: -1 } : { startDate: 1, _id: 1 };
       const size = pageSize(s);
-      const rows = await Event.find(filter, 'title description startDate endDate')
+      const rows = await Event.find(filter, EVENT_FIELDS)
         .sort(sort)
         .skip((pageNo - 1) * size)
         .limit(size + 1)
         .lean<EventRow[]>();
-      return { rows: rows.slice(0, size), hasMore: rows.length > size };
+      const kept = rows.slice(0, size);
+      // Sponsored events go first among open and upcoming ones (a stable sort keeps the rest).
+      if (s !== 'closed') kept.sort((a, b) => Number(!a.sponsorName) - Number(!b.sponsorName));
+      return { rows: kept, hasMore: rows.length > size };
     };
 
     let events: EventRow[];
@@ -135,6 +165,7 @@ export function eventsRouter({ config }: AppDeps): Router {
   // POST /api/events  (admin) create an event
   router.post('/', requireRole('admin'), validateBody(createEventSchema), async (req, res) => {
     const input = req.body as CreateEventInput;
+    if (input.sponsorName) await assertSponsorSlot(input.endDate);
     const event = await Event.create({ ...input, createdBy: currentUser(req)._id });
     const [view] = await toViews([event.toObject() as unknown as EventRow], currentUser(req)._id);
     res.status(201).json(view);

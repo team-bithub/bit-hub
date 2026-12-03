@@ -26,6 +26,7 @@ const event: EventView = {
   status: 'open',
   registrationCount: 2,
   registered: false,
+  sponsorName: null,
 };
 const stats: EventStats = {
   eventId: 'e1',
@@ -79,6 +80,7 @@ describe('Admin › Events', () => {
       description: '24-hour hackathon in the ISE block.',
       startDate: opens.toISOString(),
       endDate: closes.toISOString(),
+      sponsorName: null,
     });
     expect(await screen.findByText('Event created.')).toBeInTheDocument();
   });

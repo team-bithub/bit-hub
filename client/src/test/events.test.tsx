@@ -27,6 +27,7 @@ const open: EventView = {
   status: 'open',
   registrationCount: 4,
   registered: false,
+  sponsorName: null,
 };
 const upcoming: EventView = {
   ...open,
@@ -94,6 +95,13 @@ describe('EventsPage', () => {
     // Only open events can be registered for; a past registration is still shown.
     expect(screen.getAllByRole('button', { name: /^Register for/ })).toHaveLength(1);
     expect(within(section('Past')).getByText('You registered')).toBeInTheDocument();
+  });
+
+  it('marks a sponsored event with its sponsor', async () => {
+    renderPage(me(), [{ ...open, sponsorName: 'IEEE BIT' }, upcoming]);
+    await screen.findByText('Hackathon 2026');
+    expect(screen.getByText('Sponsored by IEEE BIT')).toBeInTheDocument();
+    expect(screen.getAllByText(/^Sponsored by/)).toHaveLength(1);
   });
 
   it('registers with one click and can cancel', async () => {

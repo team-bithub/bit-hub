@@ -11,6 +11,7 @@ import { cx } from '../../lib/cx';
 import { formatDateTime, formatRelative } from '../../lib/format';
 import { changesStanding, postErrorMessage, usePostingBlock } from '../../lib/posting';
 import { REFRESH, useApi } from '../../lib/useApi';
+import { SponsorBadge } from '../admin/eventParts';
 
 const SECTIONS: { status: EventStatus; title: string; empty: string }[] = [
   { status: 'open', title: 'Registration open', empty: 'No events are taking registrations now.' },
@@ -119,11 +120,16 @@ function EventCard({
   }
 
   return (
-    <Card className="flex flex-col gap-3 p-5">
+    <Card className={cx('flex flex-col gap-3 p-5', event.sponsorName && 'ring-2 ring-amber-200')}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <h3 className="font-semibold text-ink-900">{event.title}</h3>
         <EventStatusBadge status={status} />
       </div>
+      {event.sponsorName && (
+        <div>
+          <SponsorBadge name={event.sponsorName} />
+        </div>
+      )}
       <p className="text-sm break-words whitespace-pre-wrap text-ink-700">{event.description}</p>
       <dl className="space-y-1 text-xs text-ink-500">
         <div className="flex items-center gap-1.5">
