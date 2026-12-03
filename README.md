@@ -71,6 +71,7 @@ All errors look like `{ "error": { "code", "message", "details?" } }` (codes in 
 | Method | Path | Notes |
 |---|---|---|
 | POST | `/api/auth/register` | `multipart/form-data`: `role` (student/teacher/alumni), `realName`, `usn`, `phone`, `email`, `displayName`, `password`, file `idCard` (JPEG/PNG/WebP, ≤ 4 MB). Creates a **pending** account. |
+| POST | `/api/auth/register/check` | `{ email, usn?, displayName }` → 204 if all are free, else the same 409 `CONFLICT` as sign-up: "An account with this USN/e-mail already exists" (`details.accountExists: true`) or "That display name is taken". Rejected sign-ups don't count. 60 per 15 min |
 | POST | `/api/auth/login` | `{ email, password }` → `{ token, user }`. 403 `ACCOUNT_PENDING` / `ACCOUNT_REJECTED`. |
 | GET | `/api/auth/me` | Bearer token → `{ user }` |
 | GET | `/api/admin/users` | `?status=&role=&restricted=true&q=&page=&limit=` (no PII) |

@@ -1,6 +1,11 @@
 import type { RequestHandler } from 'express';
 import multer from 'multer';
-import { AI_REJECT_THRESHOLD, ID_CARD, type RegisterInput } from '@bithub/shared';
+import {
+  AI_REJECT_THRESHOLD,
+  ID_CARD,
+  type RegisterCheckInput,
+  type RegisterInput,
+} from '@bithub/shared';
 import type { AppConfig } from '../config/env.js';
 import { User } from '../models/User.js';
 import type { AiImageChecker } from '../services/aiImageCheck.js';
@@ -56,7 +61,16 @@ export function emailRule(cfg: AppConfig): RequestHandler {
  * A previously rejected account does not block a fresh attempt; it is replaced on success.
  */
 export const checkDuplicates: RequestHandler = async (req, res, next) => {
-  const input = req.body as RegisterInput;
+  res.locals.replaceRejected = await assertAvailable(req.body as RegisterInput);
+  next(); // the rejected ones are removed by the controller once the new account is saved
+};
+
+/**
+ * Throws 409 CONFLICT if a pending, active or suspended account already uses this e-mail, USN or
+ * display name; `details.fields` names which. Returns earlier rejected accounts that match,
+ * since those don't block a new attempt.
+ */
+export async function assertAvailable(input: RegisterCheckInput) {
   const or: Record<string, string>[] = [
     { email: input.email },
     { displayNameLower: input.displayName.toLowerCase() },
@@ -67,20 +81,26 @@ export const checkDuplicates: RequestHandler = async (req, res, next) => {
     'email usn displayNameLower status idCardRef',
   );
   const blocking = existing.filter((u) => u.status !== 'rejected');
-  if (blocking.length > 0) {
-    const taken = new Set<string>();
-    for (const u of blocking) {
-      if (u.email === input.email) taken.add('e-mail');
-      if (input.usn && u.usn === input.usn) taken.add('USN');
-      if (u.displayNameLower === input.displayName.toLowerCase()) taken.add('display name');
-    }
-    throw new HttpError(409, 'CONFLICT', `That ${[...taken].join(' and ')} is already registered`, {
-      fields: [...taken],
-    });
+  if (blocking.length === 0) return existing;
+
+  const taken = new Set<string>();
+  for (const u of blocking) {
+    if (input.usn && u.usn === input.usn) taken.add('USN');
+    if (u.email === input.email) taken.add('e-mail');
+    if (u.displayNameLower === input.displayName.toLowerCase()) taken.add('display name');
   }
-  res.locals.replaceRejected = existing; // removed by the controller once the new account is saved
-  next();
-};
+  // The same USN or e-mail means this person already has an account; a display name alone is
+  // most likely someone else's, so that only asks for another name.
+  const account = taken.has('USN') ? 'USN' : taken.has('e-mail') ? 'e-mail' : null;
+  throw new HttpError(
+    409,
+    'CONFLICT',
+    account
+      ? `An account with this ${account} already exists. Sign in instead.`
+      : 'That display name is taken. Choose another.',
+    { fields: [...taken], accountExists: account !== null },
+  );
+}
 
 export function aiCheck(checker: AiImageChecker): RequestHandler {
   return async (req, res, next) => {
