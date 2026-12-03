@@ -29,9 +29,11 @@ export interface EventRow {
   startDate: Date;
   endDate: Date;
   sponsorName?: string | null;
+  happensAt?: Date | null;
+  venue?: string | null;
 }
 
-const EVENT_FIELDS = 'title description startDate endDate sponsorName';
+const EVENT_FIELDS = 'title description startDate endDate sponsorName happensAt venue';
 
 /** Registration is open from startDate to endDate, both inclusive. */
 export function eventStatus(
@@ -71,7 +73,7 @@ export async function assertSponsorSlot(endDate: Date, except?: Types.ObjectId) 
 }
 
 /** Adds registration counts and the user's own registration to a batch of events (2 queries). */
-async function toViews(events: EventRow[], userId: Types.ObjectId): Promise<EventView[]> {
+export async function toViews(events: EventRow[], userId: Types.ObjectId): Promise<EventView[]> {
   const ids = events.map((e) => e._id);
   const [counts, mine] = await Promise.all([
     EventRegistration.aggregate<{ _id: Types.ObjectId; n: number }>([
@@ -93,6 +95,8 @@ async function toViews(events: EventRow[], userId: Types.ObjectId): Promise<Even
     registrationCount: countOf.get(e._id.toString()) ?? 0,
     registered: registered.has(e._id.toString()),
     sponsorName: e.sponsorName ?? null,
+    happensAt: e.happensAt ? e.happensAt.toISOString() : null,
+    venue: e.venue ?? null,
   }));
 }
 

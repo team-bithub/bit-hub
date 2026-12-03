@@ -3,6 +3,8 @@ import { Types } from 'mongoose';
 import {
   addAttendeeSchema,
   eventSponsorSchema,
+  updateEventSchema,
+  type UpdateEventInput,
   ROLES,
   sponsorSchema,
   type EventAttendee,
@@ -16,7 +18,7 @@ import type { AppDeps } from '../app.js';
 import { currentUser, requireRole, validateBody, verifyJwt } from '../middleware/index.js';
 import { Event, EventRegistration, Sponsor, User } from '../models/index.js';
 import { HttpError } from '../utils/HttpError.js';
-import { assertSponsorSlot, eventStatus, findEvent } from './events.js';
+import { assertSponsorSlot, eventStatus, findEvent, toViews, type EventRow } from './events.js';
 
 const TIMEZONE = 'Asia/Kolkata';
 const RECENT_LIMIT = 10;
@@ -176,6 +178,15 @@ export function adminContentRouter({ config }: AppDeps): Router {
     const { deletedCount } = await EventRegistration.deleteOne({ event: event._id, user: userId });
     if (deletedCount === 0) throw new HttpError(404, 'NOT_FOUND', 'Not registered');
     res.status(204).end();
+  });
+
+  // PUT /api/admin/events/:id  edit title, description, dates and venue (registrations stay)
+  router.put('/events/:id', validateBody(updateEventSchema), async (req, res) => {
+    const event = await findEvent(req.params.id);
+    const input = req.body as UpdateEventInput;
+    const updated = await Event.findByIdAndUpdate(event._id, input, { new: true }).lean<EventRow>();
+    const [view] = await toViews([updated!], currentUser(req)._id);
+    res.json(view);
   });
 
   // DELETE /api/admin/events/:id  removes the event and its registrations

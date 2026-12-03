@@ -28,6 +28,8 @@ const open: EventView = {
   registrationCount: 4,
   registered: false,
   sponsorName: null,
+  happensAt: null,
+  venue: null,
 };
 const upcoming: EventView = {
   ...open,

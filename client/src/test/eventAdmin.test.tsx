@@ -28,6 +28,8 @@ const event: EventView = {
   registrationCount: 1,
   registered: false,
   sponsorName: null,
+  happensAt: null,
+  venue: null,
 };
 const riya: EventAttendee = {
   user: { id: 'u2', displayName: 'riya_s', role: 'student' },

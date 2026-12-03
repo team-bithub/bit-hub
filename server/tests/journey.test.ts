@@ -141,12 +141,16 @@ describe('end-to-end journey', () => {
       description: '24-hour hackathon in the ISE block.',
       startDate: new Date(now - DAY).toISOString(),
       endDate: new Date(now + 2 * DAY).toISOString(),
+      happensAt: new Date(now + 3 * DAY).toISOString(),
+      venue: 'ISE block',
     });
     const upcoming = await api(admin.auth).post('/api/events', {
       title: 'Placement talk',
       description: 'Alumni on interview preparation.',
       startDate: new Date(now + 2 * DAY).toISOString(),
       endDate: new Date(now + 4 * DAY).toISOString(),
+      happensAt: new Date(now + 5 * DAY).toISOString(),
+      venue: 'Main auditorium',
     });
     const registerFor = (id: string) => api(student).post(`/api/events/${id}/register`);
     expect((await registerFor(event.body.id)).body.error.code).toBe('RESTRICTED');
