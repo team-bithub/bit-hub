@@ -11,6 +11,7 @@ const STATUS_STYLE: Record<UserStatus, string> = {
   pending: 'bg-orange-50 text-orange-700 ring-orange-200',
   active: 'bg-emerald-50 text-emerald-800 ring-emerald-200',
   rejected: 'bg-ink-100 text-ink-600 ring-ink-200',
+  banned: 'bg-red-50 text-red-700 ring-red-200',
 };
 
 export function StatusBadge({ status }: { status: UserStatus }) {

@@ -81,6 +81,9 @@ All errors look like `{ "error": { "code", "message", "details?" } }` (codes in 
 | POST | `/api/admin/users/:id/reject` | `{ reason? }` — also deletes the stored ID card |
 | POST | `/api/admin/users/:id/role` | `{ role }` |
 | POST | `/api/admin/users/:id/restriction` | `{ action: "lift" }` or `{ action: "extend", days }` |
+| POST | `/api/admin/users/:id/ban` | `{ reason? }`. Active non-admin accounts only. They are signed out at once; sign-in answers 403 `ACCOUNT_BANNED` with the reason. Posts stay |
+| POST | `/api/admin/users/:id/unban` | Back to active. 409 if not banned |
+| DELETE | `/api/admin/users/:id` | Remove an account for good: deletes the account, its ID card and event sign-ups. Questions, answers and votes stay, shown as "Deleted user". Not yourself or another admin (409 "Change their role from admin first") |
 | GET | `/api/admin/warnings` | `?userId=&limit=` blocked-post log |
 
 ## Part B API (community content and events)

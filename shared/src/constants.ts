@@ -6,7 +6,8 @@ export type Role = (typeof ROLES)[number];
 export const SELF_REGISTER_ROLES = ['student', 'teacher', 'alumni'] as const;
 export type SelfRegisterRole = (typeof SELF_REGISTER_ROLES)[number];
 
-export const USER_STATUSES = ['pending', 'active', 'rejected'] as const;
+/** `banned`: an admin blocked the account; it can't sign in until unbanned. */
+export const USER_STATUSES = ['pending', 'active', 'rejected', 'banned'] as const;
 export type UserStatus = (typeof USER_STATUSES)[number];
 
 /** Audience tag on a thread (Part B enforces reads/writes). */

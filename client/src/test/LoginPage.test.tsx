@@ -83,6 +83,17 @@ describe('LoginPage', () => {
     expect(alert).toHaveTextContent('Check your details and ID card photo, then sign up again');
   });
 
+  it('tells a banned member why, without suggesting they sign up again', async () => {
+    post.mockImplementation(async () => {
+      throw new ApiRequestError(403, 'ACCOUNT_BANNED', 'Banned', { reason: 'Repeated spam' });
+    });
+    await signIn();
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('This account has been banned');
+    expect(alert).toHaveTextContent('Reason: Repeated spam.');
+    expect(alert).not.toHaveTextContent('sign up again');
+  });
+
   it('shows the server message for wrong credentials', async () => {
     post.mockImplementation(async () => {
       throw new ApiRequestError(401, 'INVALID_CREDENTIALS', 'Incorrect e-mail or password');

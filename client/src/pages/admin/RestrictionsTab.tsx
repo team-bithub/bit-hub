@@ -25,6 +25,9 @@ function RestrictedRow({
   const [days, setDays] = useState(1);
   const [busy, setBusy] = useState<'lift' | 'extend' | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Listed for a restriction (a day or more) or the short timeout after a first offence.
+  const restricted = !!user.restrictedUntil && new Date(user.restrictedUntil) > new Date();
+  const until = restricted ? user.restrictedUntil : user.timeoutUntil;
 
   async function act(action: 'lift' | 'extend') {
     setBusy(action);
@@ -53,10 +56,9 @@ function RestrictedRow({
           <RoleBadge role={user.role} />
         </div>
         <p className="mt-0.5 text-xs text-ink-500">
-          {user.strikes} strike{user.strikes === 1 ? '' : 's'} · ends{' '}
-          <span title={formatDateTime(user.restrictedUntil!)}>
-            {formatRelative(user.restrictedUntil!)}
-          </span>
+          {user.strikes} strike{user.strikes === 1 ? '' : 's'} ·{' '}
+          {restricted ? 'restricted' : 'timed out'}, ends{' '}
+          <span title={formatDateTime(until!)}>{formatRelative(until!)}</span>
         </p>
         {error && <p className="mt-1 text-xs text-red-600">{error}</p>}
       </div>
@@ -90,7 +92,7 @@ function RestrictedRow({
           disabled={busy !== null}
           onClick={() => act('lift')}
         >
-          Lift
+          Unfreeze
         </Button>
       </div>
     </li>
@@ -127,7 +129,7 @@ export function RestrictionsTab() {
       <section className="space-y-4">
         <SectionHeader
           title="Restricted members"
-          description="A repeat offence restricts a member from asking or answering for 1 day. Lift it early or extend it."
+          description="A first offence times a member out for 1 minute; a repeat offence restricts them from asking or answering for 1 day. Unfreeze either early, or extend a restriction."
         />
         {notice && <Alert tone="success" title={notice} />}
         {restricted.loading && !restricted.data ? (
@@ -136,7 +138,7 @@ export function RestrictionsTab() {
           <Alert tone="error" title={errorMessage(restricted.error)} />
         ) : restricted.data?.items.length === 0 ? (
           <Card className="p-8 text-center text-sm text-ink-500">
-            Nobody is restricted right now.
+            Nobody is restricted or timed out right now.
           </Card>
         ) : (
           <Card>

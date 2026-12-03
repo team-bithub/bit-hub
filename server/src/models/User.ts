@@ -23,6 +23,7 @@ const userSchema = new Schema(
     /** AI-likelihood % of the ID card; null if the check could not run (left to the admin). */
     aiScore: { type: Number, default: null },
     rejectionReason: { type: String, default: null },
+    banReason: { type: String, default: null },
     reviewedBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },
     reviewedAt: { type: Date, default: null },
 

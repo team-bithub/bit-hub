@@ -84,6 +84,11 @@ export const rejectSchema = z.object({
   reason: z.string().trim().max(300).optional(),
 });
 
+/** POST /admin/users/:id/ban. The reason is shown to the member when they try to sign in. */
+export const banSchema = z.object({
+  reason: z.string().trim().max(300).optional(),
+});
+
 export const setRoleSchema = z.object({
   role: z.enum(ROLES),
 });
