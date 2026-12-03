@@ -6,13 +6,13 @@
  *   npm run create-admin     (from the repo root)
  *
  * Details come from ADMIN_EMAIL, ADMIN_NAME, ADMIN_PHONE and ADMIN_DISPLAY_NAME (in server/.env or
- * the shell), or are asked for. The password is always typed at a hidden prompt, unless
- * ADMIN_PASSWORD is set, so it never has to be written into a file.
+ * the shell), or are asked for. The password is typed twice at a hidden prompt (re-asked if the
+ * two differ), unless ADMIN_PASSWORD is set, so it never has to be written into a file.
  */
 import { createInterface } from 'node:readline';
 import { loadEnv } from '../config/env.js';
 import { connectDatabase } from '../services/database.js';
-import { adminAccountSchema, upsertAdmin } from '../services/adminAccount.js';
+import { adminAccountSchema, askNewPassword, upsertAdmin } from '../services/adminAccount.js';
 
 function ask(question: string, hidden = false): Promise<string> {
   const rl = createInterface({ input: process.stdin, output: process.stdout, terminal: true });
@@ -47,7 +47,12 @@ async function main() {
     realName: await fromEnvOrAsk('ADMIN_NAME', 'Real name: '),
     phone: await fromEnvOrAsk('ADMIN_PHONE', 'Phone (10 digits): '),
     displayName: await fromEnvOrAsk('ADMIN_DISPLAY_NAME', 'Display name: '),
-    password: process.env.ADMIN_PASSWORD || (await ask('Password (hidden): ', true)),
+    password:
+      process.env.ADMIN_PASSWORD ||
+      (await askNewPassword(
+        (q) => ask(q, true),
+        (m) => console.log(m),
+      )),
   };
   const parsed = adminAccountSchema.safeParse(input);
   if (!parsed.success) {

@@ -72,7 +72,7 @@ Sign-ups need an admin to approve them, and the demo accounts never exist in pro
    npm run create-admin
    ```
 
-   It asks for e-mail, real name, phone and display name, then the password at a hidden prompt. The password needs at least 8 characters, with a letter and a digit. Running it again with the same e-mail resets that account to an active admin with the new password.
+   It asks for e-mail, real name, phone and display name, then the password twice at a hidden prompt (it asks again if the two differ). The password needs at least 8 characters, with a letter and a digit. Running it again with the same e-mail resets that account to an active admin with the new password.
 
 3. With `MONGODB_URI` set, `npm run dev:server` also uses Atlas instead of the in-memory database with demo accounts. Put `#` in front of that line when you want the demo database back.
 

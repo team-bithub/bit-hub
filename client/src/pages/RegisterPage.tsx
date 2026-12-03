@@ -23,6 +23,8 @@ type Fields = {
   email: string;
   displayName: string;
   password: string;
+  /** Typed again to catch typos; checked here and never sent to the server. */
+  confirmPassword: string;
 };
 type FieldErrors = Partial<Record<keyof Fields | 'idCard', string>>;
 
@@ -33,6 +35,7 @@ const EMPTY: Fields = {
   email: '',
   displayName: '',
   password: '',
+  confirmPassword: '',
 };
 
 const ROLES: { role: SelfRegisterRole; title: string; blurb: string; Icon: typeof UserRound }[] = [
@@ -108,14 +111,20 @@ export function RegisterPage() {
   /** Runs the same zod schema the server uses; returns per-field messages. */
   function validateDetails(): FieldErrors {
     const parsed = registerSchema.safeParse({ ...fields, email, role });
-    if (parsed.success) return {};
     const out: FieldErrors = {};
-    for (const issue of parsed.error.issues) {
+    for (const issue of parsed.error?.issues ?? []) {
       const key = issue.path[0] as keyof Fields;
       if (key && !out[key]) out[key] = issue.message;
     }
     // A student's e-mail is derived from the USN, so point at the USN field instead.
     if (role === 'student' && out.email && !out.usn) out.usn = 'Check your USN';
+    // Only compare once the password itself is acceptable, so one problem is shown at a time.
+    if (!out.password) {
+      if (!fields.confirmPassword) out.confirmPassword = 'Type your password again to confirm it';
+      else if (fields.confirmPassword !== fields.password) {
+        out.confirmPassword = "The passwords don't match. Type your password again.";
+      }
+    }
     return out;
   }
 
@@ -123,6 +132,10 @@ export function RegisterPage() {
     e.preventDefault();
     const found = validateDetails();
     setErrors(found);
+    // A mismatched confirmation is cleared, so it is typed afresh rather than edited.
+    if (found.confirmPassword && fields.confirmPassword) {
+      setFields((f) => ({ ...f, confirmPassword: '' }));
+    }
     if (Object.keys(found).length === 0) setStep('idCard');
   }
 
@@ -343,6 +356,15 @@ export function RegisterPage() {
             onChange={set('password')}
             error={errors.password}
             hint="At least 8 characters, with a letter and a digit."
+          />
+          <Input
+            label="Confirm password"
+            type="password"
+            autoComplete="new-password"
+            value={fields.confirmPassword}
+            onChange={set('confirmPassword')}
+            error={errors.confirmPassword}
+            hint="Type the same password again."
           />
           <div className="flex gap-3 pt-2">
             <Button variant="secondary" onClick={() => setStep('role')}>
