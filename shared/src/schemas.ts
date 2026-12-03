@@ -96,3 +96,19 @@ export const restrictionSchema = z.discriminatedUnion('action', [
   }),
 ]);
 export type RestrictionInput = z.infer<typeof restrictionSchema>;
+
+/**
+ * POST /auth/register/check: is this e-mail, USN or display name already used? Asked when
+ * leaving the details step, so a duplicate is caught before the ID card is uploaded.
+ */
+export const registerCheckSchema = z.object({
+  email: z.string().trim().toLowerCase().pipe(z.email()),
+  usn: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .optional()
+    .transform((v) => (v === '' ? undefined : v)),
+  displayName: z.string().trim().min(1).max(24),
+});
+export type RegisterCheckInput = z.infer<typeof registerCheckSchema>;

@@ -3,9 +3,11 @@ import bcrypt from 'bcryptjs';
 import { rateLimit } from 'express-rate-limit';
 import {
   loginSchema,
+  registerCheckSchema,
   registerSchema,
   type AuthResponse,
   type LoginInput,
+  type RegisterCheckInput,
   type RegisterInput,
   type RegisterResponse,
 } from '@bithub/shared';
@@ -15,6 +17,7 @@ import { verifyJwt, currentUser } from '../middleware/auth.js';
 import { validateBody } from '../middleware/validate.js';
 import {
   aiCheck,
+  assertAvailable,
   checkDuplicates,
   emailRule,
   requireIdCard,
@@ -41,6 +44,30 @@ export function authRouter({ config, aiChecker, idCards }: AppDeps): Router {
         error: { code: 'RATE_LIMITED', message: 'Too many attempts; try again in a few minutes' },
       }),
   });
+
+  // Looser than sign-in: it is asked each time someone leaves the details step.
+  const checkLimiter = rateLimit({
+    windowMs: 15 * 60_000,
+    limit: 60,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    skip: () => !config.rateLimit,
+    handler: (_req, res) =>
+      res.status(429).json({
+        error: { code: 'RATE_LIMITED', message: 'Too many attempts; try again in a few minutes' },
+      }),
+  });
+
+  // 204 if the e-mail, USN and display name are free; otherwise the same 409 as /register.
+  router.post(
+    '/register/check',
+    checkLimiter,
+    validateBody(registerCheckSchema),
+    async (req, res) => {
+      await assertAvailable(req.body as RegisterCheckInput);
+      res.status(204).end();
+    },
+  );
 
   router.post(
     '/register',

@@ -115,6 +115,66 @@ describe('POST /api/auth/register', () => {
     expect(dup.body.error.details.fields).toEqual(['display name']);
   });
 
+  it('says the account already exists when the USN is used again', async () => {
+    const app = makeApp();
+    expect((await register(app, studentForm())).status).toBe(201); // still pending
+    const again = await register(app, studentForm({ displayName: 'someone_else' }));
+    expect(again.status).toBe(409);
+    expect(again.body.error.message).toBe(
+      'An account with this USN already exists. Sign in instead.',
+    );
+    expect(again.body.error.details).toEqual({ fields: ['USN', 'e-mail'], accountExists: true });
+    expect(await User.countDocuments()).toBe(1);
+  });
+
+  describe('POST /auth/register/check (before the ID card step)', () => {
+    const check = (app: ReturnType<typeof makeApp>, body: object) =>
+      request(app).post('/api/auth/register/check').send(body);
+    const fresh = {
+      email: '1bi24is050@bit-bangalore.edu.in',
+      usn: '1bi24is050',
+      displayName: 'new_person',
+    };
+
+    it('answers 204 when everything is free, and changes nothing', async () => {
+      const app = makeApp();
+      expect((await check(app, fresh)).status).toBe(204);
+      expect(await User.countDocuments()).toBe(0);
+    });
+
+    it('answers the same 409 as sign-up for an existing USN (any case)', async () => {
+      const app = makeApp();
+      await register(app, studentForm());
+      const res = await check(app, { ...fresh, usn: '1bi24is029' });
+      expect(res.status).toBe(409);
+      expect(res.body.error.message).toBe(
+        'An account with this USN already exists. Sign in instead.',
+      );
+      expect(res.body.error.details.accountExists).toBe(true);
+    });
+
+    it('treats a taken display name alone as a name to change, not an existing account', async () => {
+      const app = makeApp();
+      await register(app, studentForm());
+      const res = await check(app, { ...fresh, displayName: 'Atul_K' });
+      expect(res.status).toBe(409);
+      expect(res.body.error.message).toBe('That display name is taken. Choose another.');
+      expect(res.body.error.details).toEqual({ fields: ['display name'], accountExists: false });
+    });
+
+    it("doesn't count a rejected sign-up", async () => {
+      const app = makeApp();
+      await register(app, studentForm());
+      await User.updateOne({ usn: '1BI24IS029' }, { status: 'rejected' });
+      expect((await check(app, { ...fresh, usn: '1BI24IS029' })).status).toBe(204);
+    });
+
+    it('validates its input', async () => {
+      const res = await check(makeApp(), { email: 'nope', displayName: 'x' });
+      expect(res.status).toBe(400);
+    });
+  });
+
   it('lets a rejected applicant register again', async () => {
     const app = makeApp();
     await register(app, studentForm());

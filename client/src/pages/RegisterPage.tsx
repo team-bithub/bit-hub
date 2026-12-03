@@ -93,6 +93,9 @@ export function RegisterPage() {
   const [file, setFile] = useState<File | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [checking, setChecking] = useState(false);
+  /** The USN or e-mail belongs to an existing account: offer sign-in instead. */
+  const [accountExists, setAccountExists] = useState(false);
 
   const preview = useMemo(() => (file ? URL.createObjectURL(file) : null), [file]);
   useEffect(() => () => void (preview && URL.revokeObjectURL(preview)), [preview]);
@@ -128,15 +131,53 @@ export function RegisterPage() {
     return out;
   }
 
-  function onDetailsNext(e: FormEvent) {
+  async function onDetailsNext(e: FormEvent) {
     e.preventDefault();
     const found = validateDetails();
     setErrors(found);
+    setAccountExists(false);
     // A mismatched confirmation is cleared, so it is typed afresh rather than edited.
     if (found.confirmPassword && fields.confirmPassword) {
       setFields((f) => ({ ...f, confirmPassword: '' }));
     }
-    if (Object.keys(found).length === 0) setStep('idCard');
+    if (Object.keys(found).length > 0) return;
+
+    // Catch an existing account now, before the ID card is uploaded.
+    setChecking(true);
+    try {
+      await api.post('/auth/register/check', {
+        email,
+        usn: role === 'teacher' ? undefined : fields.usn,
+        displayName: fields.displayName,
+      });
+    } catch (err) {
+      if (err instanceof ApiRequestError && err.code === 'CONFLICT') {
+        showConflict(err);
+        return;
+      }
+      // Anything else (offline, rate limit): carry on; sign-up checks again on submit.
+    } finally {
+      setChecking(false);
+    }
+    setStep('idCard');
+  }
+
+  /** Marks the taken fields, and offers sign-in when the account itself already exists. */
+  function showConflict(err: ApiRequestError) {
+    const details = err.details as { fields?: string[]; accountExists?: boolean } | undefined;
+    const next: FieldErrors = {};
+    for (const name of details?.fields ?? []) {
+      const key = CONFLICT_FIELD[name];
+      if (!key) continue;
+      const field = key === 'email' && role === 'student' ? 'usn' : key;
+      next[field] ??=
+        key === 'displayName'
+          ? 'This display name is taken. Choose another.'
+          : `An account with this ${name} already exists`;
+    }
+    setErrors(next);
+    setAccountExists(details?.accountExists ?? false);
+    setStep('details');
   }
 
   function onPickFile(picked: File | undefined) {
@@ -170,16 +211,7 @@ export function RegisterPage() {
       return;
     }
     if (err.code === 'CONFLICT') {
-      const taken = (err.details as { fields?: string[] } | undefined)?.fields ?? [];
-      const next: FieldErrors = {};
-      for (const name of taken) {
-        const key = CONFLICT_FIELD[name];
-        if (key)
-          next[key === 'email' && role === 'student' ? 'usn' : key] =
-            `This ${name} is already registered`;
-      }
-      setErrors(next);
-      setStep('details');
+      showConflict(err);
       return;
     }
     if (err.code === 'VALIDATION_ERROR') {
@@ -288,6 +320,15 @@ export function RegisterPage() {
 
       {step === 'details' && (
         <form onSubmit={onDetailsNext} className="space-y-4" noValidate>
+          {accountExists && (
+            <Alert tone="error" title="You already have an account">
+              An account with these details already exists, so you can't sign up again.{' '}
+              <Link to="/login" className="font-medium underline">
+                Sign in instead
+              </Link>
+              .
+            </Alert>
+          )}
           <Input
             label="Full name (as on your ID card)"
             autoComplete="name"
@@ -370,7 +411,7 @@ export function RegisterPage() {
             <Button variant="secondary" onClick={() => setStep('role')}>
               Back
             </Button>
-            <Button type="submit" className="flex-1">
+            <Button type="submit" className="flex-1" loading={checking}>
               Continue
             </Button>
           </div>
