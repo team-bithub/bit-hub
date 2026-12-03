@@ -58,12 +58,16 @@ export interface ThreadSummary {
   answerCount: number;
   author: PublicUser;
   createdAt: string;
+  /** The asker marked an answer as the one that solved it. */
+  solved: boolean;
 }
 
 export interface ThreadDetail extends ThreadSummary {
   body: string;
   /** The signed-in user's own vote on this thread; 0 if none. */
   myVote: VoteValue | 0;
+  /** The answer the asker accepted, or null. It is listed first. */
+  acceptedAnswerId: string | null;
 }
 
 export interface AnswerView {

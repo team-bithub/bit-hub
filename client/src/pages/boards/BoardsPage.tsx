@@ -1,5 +1,13 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { ChevronLeft, ChevronRight, MessageSquare, Plus, Search, X } from 'lucide-react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  CircleCheck,
+  MessageSquare,
+  Plus,
+  Search,
+  X,
+} from 'lucide-react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import {
   AUDIENCE_TAGS,
@@ -149,7 +157,15 @@ function ThreadRow({ thread }: { thread: ThreadSummary }) {
           <p className="text-xs text-ink-500">votes</p>
         </div>
         <div className="min-w-0 flex-1">
-          <p className="font-medium text-ink-900">{thread.title}</p>
+          <p className="font-medium text-ink-900">
+            {thread.title}
+            {thread.solved && (
+              <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-accent-50 px-2 py-0.5 align-middle text-xs font-medium text-accent-700 ring-1 ring-accent-100 ring-inset">
+                <CircleCheck className="size-3" aria-hidden />
+                Solved
+              </span>
+            )}
+          </p>
           <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-ink-500">
             <BoardTag tag={thread.tag} />
             <span className="flex items-center gap-1.5 font-medium text-ink-700">

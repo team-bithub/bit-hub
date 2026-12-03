@@ -37,10 +37,16 @@ const summary: ThreadSummary = {
   answerCount: 1,
   author: { id: 'u2', displayName: 'atul_k', role: 'student' },
   createdAt: new Date().toISOString(),
+  solved: false,
 };
 
 const detail: ThreadWithAnswers = {
-  thread: { ...summary, body: 'Where is the form and what is the deadline?', myVote: 0 },
+  thread: {
+    ...summary,
+    body: 'Where is the form and what is the deadline?',
+    myVote: 0,
+    acceptedAnswerId: null,
+  },
   answers: [
     {
       id: 'b'.repeat(24),

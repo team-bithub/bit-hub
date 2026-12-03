@@ -38,6 +38,8 @@ function thread(asker: string, answers: { id: string; authorId: string }[]): Thr
       answerCount: answers.length,
       author: { id: asker, displayName: `name_${asker}`, role: 'student' },
       createdAt: now,
+      solved: false,
+      acceptedAnswerId: null,
       body: 'Where is the form and what is the deadline?',
       myVote: 0,
     },
