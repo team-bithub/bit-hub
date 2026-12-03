@@ -46,3 +46,25 @@ export const BOARD_LABELS: Record<AudienceTag, string> = {
   students: 'Students',
   teachers: 'Teachers',
 };
+
+interface Actor {
+  id: string;
+  role: Role;
+}
+
+/**
+ * May this user delete this question? Admins always. The author only while it has no answers,
+ * so other members' answers never disappear with it.
+ */
+export function canDeleteThread(
+  user: Actor,
+  thread: { authorId: string; answerCount: number },
+): boolean {
+  if (user.role === 'admin') return true;
+  return thread.authorId === user.id && thread.answerCount === 0;
+}
+
+/** May this user delete this answer? Admins always; the author any time. */
+export function canDeleteAnswer(user: Actor, answer: { authorId: string }): boolean {
+  return user.role === 'admin' || answer.authorId === user.id;
+}

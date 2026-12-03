@@ -1,8 +1,10 @@
 import { useState, type FormEvent } from 'react';
-import { ArrowLeft } from 'lucide-react';
-import { Link, useParams } from 'react-router';
+import { ArrowLeft, Trash2 } from 'lucide-react';
+import { Link, useNavigate, useParams } from 'react-router';
 import {
   CONTENT_LIMITS,
+  canDeleteAnswer,
+  canDeleteThread,
   createAnswerSchema,
   type AnswerView,
   type ThreadWithAnswers,
@@ -35,6 +37,60 @@ function Byline({ author, createdAt }: Pick<AnswerView, 'author' | 'createdAt'>)
 /** Post text keeps the author's line breaks; React escapes it, so no HTML is ever rendered. */
 function PostBody({ text }: { text: string }) {
   return <p className="text-sm leading-relaxed break-words whitespace-pre-wrap">{text}</p>;
+}
+
+/**
+ * A bin icon that turns into "Delete … / Keep" on click, so nothing is deleted by a single stray
+ * click. Shows the server's reason if the delete is refused.
+ */
+function DeleteControl({
+  label,
+  confirmLabel,
+  onDelete,
+}: {
+  label: string;
+  confirmLabel: string;
+  onDelete: () => Promise<void>;
+}) {
+  const [confirming, setConfirming] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function remove() {
+    setDeleting(true);
+    setError(null);
+    try {
+      await onDelete();
+    } catch (err) {
+      setError(errorMessage(err));
+      setDeleting(false);
+      setConfirming(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col items-end gap-2">
+      {confirming ? (
+        <div className="flex items-center gap-2">
+          <Button variant="danger" size="sm" loading={deleting} onClick={() => void remove()}>
+            {confirmLabel}
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => setConfirming(false)}>
+            Keep
+          </Button>
+        </div>
+      ) : (
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label={label}
+          icon={<Trash2 className="size-4" aria-hidden />}
+          onClick={() => setConfirming(true)}
+        />
+      )}
+      {error && <Alert tone="error" title={error} />}
+    </div>
+  );
 }
 
 function AnswerForm({
@@ -107,9 +163,11 @@ export function ThreadPage() {
 /** One question, its answers (best first) and the answer form. */
 function Thread({ id }: { id: string }) {
   const { user, refresh } = useAuth();
+  const navigate = useNavigate();
   const blocked = usePostingBlock(user);
   const [voteError, setVoteError] = useState<string | null>(null);
   const [posted, setPosted] = useState<AnswerView[]>([]);
+  const [removed, setRemoved] = useState<string[]>([]);
 
   const { data, error, loading } = useApi(
     () => api.get<ThreadWithAnswers>(`/threads/${id}`).then((r) => r.data),
@@ -152,7 +210,10 @@ function Thread({ id }: { id: string }) {
   const answers = [
     ...data.answers,
     ...posted.filter((p) => !data.answers.some((a) => a.id === p.id)),
-  ];
+  ].filter((a) => !removed.includes(a.id));
+  const actor = user ? { id: user.id, role: user.role } : null;
+  const mayDeleteThread =
+    !!actor && canDeleteThread(actor, { authorId: thread.author.id, answerCount: answers.length });
 
   return (
     <div className="mx-auto max-w-3xl space-y-5">
@@ -168,8 +229,22 @@ function Thread({ id }: { id: string }) {
           onError={onVoteError}
         />
         <article className="min-w-0 flex-1 space-y-3">
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-start justify-between gap-2">
             <BoardTag tag={thread.tag} />
+            {mayDeleteThread && (
+              <DeleteControl
+                label="Delete this question"
+                confirmLabel={
+                  answers.length === 0
+                    ? 'Delete question'
+                    : `Delete question and ${answers.length} answer${answers.length === 1 ? '' : 's'}`
+                }
+                onDelete={async () => {
+                  await api.delete(`/threads/${thread.id}`);
+                  navigate('/boards', { replace: true });
+                }}
+              />
+            )}
           </div>
           <h1 className="text-xl font-semibold text-ink-900">{thread.title}</h1>
           <Byline author={thread.author} createdAt={thread.createdAt} />
@@ -198,7 +273,19 @@ function Thread({ id }: { id: string }) {
               onError={onVoteError}
             />
             <div className="min-w-0 flex-1 space-y-2">
-              <Byline author={a.author} createdAt={a.createdAt} />
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <Byline author={a.author} createdAt={a.createdAt} />
+                {actor && canDeleteAnswer(actor, { authorId: a.author.id }) && (
+                  <DeleteControl
+                    label={`Delete answer by ${a.author.displayName}`}
+                    confirmLabel="Delete answer"
+                    onDelete={async () => {
+                      await api.delete(`/threads/${thread.id}/answers/${a.id}`);
+                      setRemoved((r) => [...r, a.id]);
+                    }}
+                  />
+                )}
+              </div>
               <PostBody text={a.body} />
             </div>
           </Card>

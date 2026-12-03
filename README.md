@@ -92,6 +92,8 @@ All routes need a signed-in, active user (`Authorization: Bearer <token>`). Type
 | POST | `/api/threads` | `{ title (5-150), body (10-5000), tag? }` (`tag`: `all` default / `students` / `teachers`). 403 if the role cannot post on that board |
 | GET | `/api/threads/:id` | `{ thread, answers }`: answers best first, with the user's own vote (`myVote`). 404 if hidden from the user's role |
 | POST | `/api/threads/:id/answers` | `{ body (2-5000) }`. 404 if the thread is hidden or missing |
+| DELETE | `/api/threads/:id` | Delete a question with its answers and all their votes. Admins any time; the author only while it has no answers (409 `CONFLICT` after that), 403 for anyone else |
+| DELETE | `/api/threads/:id/answers/:answerId` | Delete an answer and its votes. Admins and the author any time, 403 for anyone else |
 | POST | `/api/votes` | `{ targetType: "thread"\|"answer", targetId, value: 1\|-1\|0 }` → `{ targetType, targetId, score, myVote }`. `0` removes your vote. 404 for a post you cannot see, 403 on your own post |
 | GET | `/api/events?status=&page=` | `{ items, hasMore }`: open first, then upcoming, then the 30 most recent past events (`hasMore`: older ones exist). With `status=upcoming`/`open`/`closed`, one page of that status (past: 30 per page, newest first). Each has `status`, `registrationCount` and your own `registered` |
 | GET | `/api/events/:id` | One event, same shape |
