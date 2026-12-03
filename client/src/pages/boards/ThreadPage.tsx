@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { ArrowLeft, CircleCheck, Trash2 } from 'lucide-react';
+import { ArrowLeft, Bookmark, BookmarkCheck, CircleCheck, Trash2 } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router';
 import {
   CONTENT_LIMITS,
@@ -228,6 +228,50 @@ function AcceptControl({
   );
 }
 
+/** Save a question to read later; saved ones are listed on your profile. */
+function BookmarkButton({ threadId, initial }: { threadId: string; initial: boolean }) {
+  const [saved, setSaved] = useState(initial);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => setSaved(initial), [initial]);
+
+  async function toggle() {
+    setBusy(true);
+    setError(null);
+    try {
+      if (saved) await api.delete(`/threads/${threadId}/bookmark`);
+      else await api.put(`/threads/${threadId}/bookmark`);
+      setSaved(!saved);
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <span className="inline-flex items-center gap-2">
+      {error && <span className="text-xs text-red-700">{error}</span>}
+      <Button
+        variant={saved ? 'secondary' : 'ghost'}
+        size="sm"
+        loading={busy}
+        aria-pressed={saved}
+        icon={
+          saved ? (
+            <BookmarkCheck className="size-4 text-accent-700" aria-hidden />
+          ) : (
+            <Bookmark className="size-4" aria-hidden />
+          )
+        }
+        onClick={() => void toggle()}
+      >
+        {saved ? 'Saved' : 'Save'}
+      </Button>
+    </span>
+  );
+}
+
 export function ThreadPage() {
   const { id = '' } = useParams();
   return <Thread key={id} id={id} />;
@@ -314,6 +358,8 @@ function Thread({ id }: { id: string }) {
         <article className="min-w-0 flex-1 space-y-3">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <BoardTag tag={thread.tag} />
+            <span className="ml-auto" />
+            <BookmarkButton threadId={thread.id} initial={thread.bookmarked} />
             {mayDeleteThread && (
               <DeleteControl
                 label="Delete this question"

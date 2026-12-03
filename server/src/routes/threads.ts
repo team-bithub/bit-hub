@@ -26,7 +26,7 @@ import {
   validateBody,
   verifyJwt,
 } from '../middleware/index.js';
-import { Answer, Thread, Vote } from '../models/index.js';
+import { Answer, Bookmark, Thread, Vote } from '../models/index.js';
 import {
   canAccess,
   canDeleteAnswer,
@@ -40,6 +40,9 @@ import { avatarVersion } from '../utils/serialize.js';
 
 // Only these author fields are ever loaded for posts, so PII cannot reach a response.
 const AUTHOR_FIELDS = 'displayName role avatarRef avatarUpdatedAt';
+
+/** The most saved questions listed at once. */
+const BOOKMARKS_MAX = 100;
 
 const acceptSchema = z.object({
   answerId: z
@@ -207,10 +210,33 @@ export function threadsRouter({ config }: AppDeps): Router {
         body: thread.body,
         myVote: 0,
         acceptedAnswerId: null,
+        bookmarked: false,
       };
       res.status(201).json(detail);
     },
   );
+
+  // GET /api/threads/bookmarks  the signed-in member's saved questions, newest saved first.
+  // Questions on boards they can no longer see are left out.
+  router.get('/bookmarks', async (req, res) => {
+    const user = currentUser(req);
+    const saved = await Bookmark.find({ user: user._id }, 'thread')
+      .sort({ createdAt: -1 })
+      .limit(BOOKMARKS_MAX)
+      .lean();
+    const threads = await Thread.find({
+      _id: { $in: saved.map((b) => b.thread) },
+      tag: { $in: visibleTags(user.role as Role) },
+    })
+      .populate('author', AUTHOR_FIELDS)
+      .lean<ThreadRow[]>();
+    const byId = new Map(threads.map((t) => [t._id.toString(), t]));
+    const items = saved
+      .map((b) => byId.get(b.thread.toString()))
+      .filter((t): t is ThreadRow => Boolean(t))
+      .map(toSummary);
+    res.json({ items });
+  });
 
   // GET /api/threads/:id  the question and its answers, best answers first.
   router.get('/:id', async (req, res) => {
@@ -227,13 +253,17 @@ export function threadsRouter({ config }: AppDeps): Router {
       (a, b) => Number(b._id.toString() === accepted) - Number(a._id.toString() === accepted),
     );
 
-    const votes = await myVotes(user._id, [thread._id, ...answers.map((a) => a._id)]);
+    const [votes, bookmarked] = await Promise.all([
+      myVotes(user._id, [thread._id, ...answers.map((a) => a._id)]),
+      Bookmark.exists({ user: user._id, thread: thread._id }),
+    ]);
     const body: ThreadWithAnswers = {
       thread: {
         ...toSummary(thread),
         body: thread.body,
         myVote: votes.get(thread._id.toString()) ?? 0,
         acceptedAnswerId: accepted,
+        bookmarked: Boolean(bookmarked),
       },
       answers: answers.map((a) => toAnswerView(a, votes.get(a._id.toString()) ?? 0)),
     };
@@ -291,6 +321,7 @@ export function threadsRouter({ config }: AppDeps): Router {
 
     await Vote.deleteMany({ targetId: { $in: [thread._id, ...answerIds] } });
     await Answer.deleteMany({ thread: thread._id });
+    await Bookmark.deleteMany({ thread: thread._id });
     await Thread.deleteOne({ _id: thread._id });
     res.status(204).end();
   });
@@ -315,6 +346,24 @@ export function threadsRouter({ config }: AppDeps): Router {
     const unaccept = thread.acceptedAnswer?.equals(answer._id) ? { acceptedAnswer: null } : {};
     await Thread.updateOne({ _id: thread._id }, { $set: { answerCount, ...unaccept } });
     res.status(204).end();
+  });
+
+  // PUT / DELETE /api/threads/:id/bookmark  save or unsave a question you can see
+  router.put('/:id/bookmark', async (req, res) => {
+    const user = currentUser(req);
+    const thread = await findVisibleThread(req.params.id, user.role as Role);
+    await Bookmark.updateOne(
+      { user: user._id, thread: thread._id },
+      { $setOnInsert: { user: user._id, thread: thread._id } },
+      { upsert: true },
+    );
+    res.json({ bookmarked: true });
+  });
+  router.delete('/:id/bookmark', async (req, res) => {
+    const user = currentUser(req);
+    const thread = await findVisibleThread(req.params.id, user.role as Role);
+    await Bookmark.deleteOne({ user: user._id, thread: thread._id });
+    res.json({ bookmarked: false });
   });
 
   // PUT /api/threads/:id/accepted  { answerId | null }  only the asker marks (or clears) the answer

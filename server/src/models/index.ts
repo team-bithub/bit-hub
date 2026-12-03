@@ -6,3 +6,4 @@ export { Vote } from './Vote.js';
 export { Event } from './Event.js';
 export { EventRegistration } from './EventRegistration.js';
 export { Sponsor } from './Sponsor.js';
+export { Bookmark } from './Bookmark.js';

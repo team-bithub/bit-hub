@@ -40,6 +40,7 @@ function thread(asker: string, answers: { id: string; authorId: string }[]): Thr
       createdAt: now,
       solved: false,
       acceptedAnswerId: null,
+      bookmarked: false,
       body: 'Where is the form and what is the deadline?',
       myVote: 0,
     },

@@ -1,7 +1,13 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Camera, CircleCheck, MessageSquare, Trash2 } from 'lucide-react';
 import { Link, useParams } from 'react-router';
-import { AVATAR, PROFILE_LIMITS, updateProfileSchema, type ProfileView } from '@bithub/shared';
+import {
+  AVATAR,
+  PROFILE_LIMITS,
+  updateProfileSchema,
+  type ProfileView,
+  type ThreadSummary,
+} from '@bithub/shared';
 import { useAuth } from '../../auth/AuthContext';
 import { Alert } from '../../components/ui/Alert';
 import { Avatar } from '../../components/ui/Avatar';
@@ -345,9 +351,58 @@ function SkillChips({ skills }: { skills: string[] }) {
   );
 }
 
+/** Your saved questions (only ever shown on your own profile). */
+function SavedList() {
+  const { data, error } = useApi(
+    () => api.get<{ items: ThreadSummary[] }>('/threads/bookmarks').then((r) => r.data.items),
+    [],
+  );
+  if (error) return <Alert tone="error" title={errorMessage(error)} />;
+  if (!data) return <PageSpinner />;
+  if (data.length === 0) {
+    return (
+      <Card className="p-6 text-center text-sm text-ink-500">
+        Nothing saved yet. Use <strong>Save</strong> on a question to keep it here.
+      </Card>
+    );
+  }
+  return (
+    <Card>
+      <ul className="divide-y divide-ink-100">
+        {data.map((t) => (
+          <li key={t.id}>
+            <Link
+              to={`/boards/${t.id}`}
+              className="flex items-center gap-3 px-4 py-3 hover:bg-ink-50"
+            >
+              <span className="w-10 text-center font-semibold tabular-nums">{t.score}</span>
+              <span className="min-w-0 flex-1">
+                <span className="font-medium text-ink-900">{t.title}</span>
+                <span className="block text-xs text-ink-500">
+                  {t.author.displayName} · {formatRelative(t.createdAt)}
+                </span>
+              </span>
+              {t.solved && (
+                <span className="inline-flex items-center gap-1 text-xs font-medium text-accent-700">
+                  <CircleCheck className="size-3.5" aria-hidden />
+                  Solved
+                </span>
+              )}
+              <span className="flex items-center gap-1 text-xs text-ink-500">
+                <MessageSquare className="size-3.5" aria-hidden />
+                {t.answerCount}
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
 /** The member's latest questions or answers, one list at a time. */
 function Activity({ data, own }: { data: ProfileView; own: boolean }) {
-  const [tab, setTab] = useState<'questions' | 'answers'>('questions');
+  const [tab, setTab] = useState<'questions' | 'answers' | 'saved'>('questions');
   const tabClass = (on: boolean) =>
     cx(
       'rounded-lg px-3 py-1.5 text-sm font-medium',
@@ -376,8 +431,20 @@ function Activity({ data, own }: { data: ProfileView; own: boolean }) {
         >
           {own ? 'Your answers' : 'Answers'}
         </button>
+        {own && (
+          <button
+            type="button"
+            aria-pressed={tab === 'saved'}
+            className={tabClass(tab === 'saved')}
+            onClick={() => setTab('saved')}
+          >
+            Saved
+          </button>
+        )}
       </div>
-      {tab === 'questions' ? (
+      {tab === 'saved' ? (
+        <SavedList />
+      ) : tab === 'questions' ? (
         data.recent.length === 0 ? (
           empty('No questions yet.')
         ) : (
