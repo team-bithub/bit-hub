@@ -70,7 +70,7 @@ describe('Admin › Events › Attendees', () => {
     show(<AttendeesPanel event={event} onCount={onCount} />);
     expect(await screen.findByText('Riya Sharma')).toBeInTheDocument();
     expect(screen.getByText('1bi24is904@bit-bangalore.edu.in')).toBeInTheDocument();
-    expect(onCount).toHaveBeenCalledWith(1);
+    await waitFor(() => expect(onCount).toHaveBeenCalledWith(1));
   });
 
   it('unregisters someone even though registration has closed', async () => {

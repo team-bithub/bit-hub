@@ -40,6 +40,14 @@ export const phoneSchema = z
  * Sign-up fields (sent as multipart/form-data together with the ID card file).
  * The e-mail domain rule depends on server config, so the server checks it separately.
  */
+export const displayNameSchema = z.string().trim().regex(DISPLAY_NAME_REGEX, {
+  message: 'Display name: 3-24 letters, digits, dot or underscore',
+});
+
+/** PATCH /api/me/profile */
+export const updateProfileSchema = z.object({ displayName: displayNameSchema });
+export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
+
 export const registerSchema = z
   .object({
     role: z.enum(SELF_REGISTER_ROLES),
@@ -55,9 +63,7 @@ export const registerSchema = z
       }),
     phone: phoneSchema,
     email: z.string().trim().toLowerCase().pipe(z.email()),
-    displayName: z.string().trim().regex(DISPLAY_NAME_REGEX, {
-      message: 'Display name: 3-24 letters, digits, dot or underscore',
-    }),
+    displayName: displayNameSchema,
     password: passwordSchema,
   })
   .superRefine((val, ctx) => {

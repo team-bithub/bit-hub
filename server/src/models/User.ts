@@ -12,6 +12,11 @@ const userSchema = new Schema(
     idCardRef: { type: String },
     idCardMime: { type: String },
 
+    // --- Profile ---
+    /** Profile picture in the "avatars" GridFS bucket; absent shows initials. */
+    avatarRef: { type: String },
+    avatarUpdatedAt: { type: Date },
+
     // --- Public identity ---
     displayName: { type: String, required: true, trim: true },
     /** Lower-cased copy so display names are unique regardless of case. */

@@ -25,6 +25,7 @@ async function main() {
     config: toAppConfig(env),
     aiChecker: aiImageCheckerFromEnv(env),
     idCards: gridFsIdCardStore(),
+    avatars: gridFsIdCardStore('avatars'),
   });
   const server = app.listen(env.PORT, () => {
     console.log(

@@ -25,7 +25,7 @@ export const uploadIdCard: RequestHandler = multer({
 }).single(ID_CARD.FIELD);
 
 /** The browser-supplied MIME type can lie; check the file's actual signature. */
-function looksLikeImage(buf: Buffer, mime: string): boolean {
+export function looksLikeImage(buf: Buffer, mime: string): boolean {
   if (mime === 'image/jpeg')
     return buf.length > 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
   if (mime === 'image/png')

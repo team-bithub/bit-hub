@@ -14,6 +14,7 @@ import { Alert } from '../../components/ui/Alert';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { Textarea } from '../../components/ui/Input';
+import { Avatar } from '../../components/ui/Avatar';
 import { RoleBadge } from '../../components/ui/RoleBadge';
 import { PageSpinner } from '../../components/ui/Spinner';
 import { api, ApiRequestError, errorMessage } from '../../lib/api';
@@ -25,8 +26,18 @@ import { BoardTag, VoteControl } from './parts';
 function Byline({ author, createdAt }: Pick<AnswerView, 'author' | 'createdAt'>) {
   return (
     <div className="flex flex-wrap items-center gap-2 text-xs text-ink-500">
-      <span className="font-medium text-ink-700">{author.displayName}</span>
-      {/* A removed account has no id; it has no role to show either. */}
+      {/* A removed account has no id, profile or role to show. */}
+      {author.id ? (
+        <Link
+          to={`/u/${author.id}`}
+          className="flex items-center gap-1.5 font-medium text-ink-700 hover:underline"
+        >
+          <Avatar user={author} size="xs" />
+          {author.displayName}
+        </Link>
+      ) : (
+        <span className="font-medium text-ink-700">{author.displayName}</span>
+      )}
       {author.id && <RoleBadge role={author.role} />}
       <time dateTime={createdAt} title={formatDateTime(createdAt)}>
         {formatRelative(createdAt)}

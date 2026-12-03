@@ -12,6 +12,7 @@ import { BoardsPage } from './pages/boards/BoardsPage';
 import { ThreadPage } from './pages/boards/ThreadPage';
 import { EventsPage } from './pages/events/EventsPage';
 import { LoginPage } from './pages/LoginPage';
+import { ProfilePage } from './pages/profile/ProfilePage';
 import { RegisterPage } from './pages/RegisterPage';
 import { ForbiddenPage, NotFoundPage } from './pages/StatusPages';
 
@@ -39,6 +40,8 @@ const router = createBrowserRouter([
       { path: '/boards', element: <BoardsPage /> },
       { path: '/boards/:id', element: <ThreadPage /> },
       { path: '/events', element: <EventsPage /> },
+      { path: '/profile', element: <ProfilePage /> },
+      { path: '/u/:id', element: <ProfilePage /> },
       {
         path: '/admin',
         element: (
