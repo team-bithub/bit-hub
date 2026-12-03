@@ -27,7 +27,13 @@ import {
   verifyJwt,
 } from '../middleware/index.js';
 import { Answer, Thread, Vote } from '../models/index.js';
-import { canAccess, canPostThread, visibleTags } from '../services/audience.js';
+import {
+  canAccess,
+  canDeleteAnswer,
+  canDeleteThread,
+  canPostThread,
+  visibleTags,
+} from '../services/audience.js';
 import { HttpError, notFound } from '../utils/HttpError.js';
 
 // Only these author fields are ever loaded for posts, so PII cannot reach a response.
@@ -222,6 +228,54 @@ export function threadsRouter({ config }: AppDeps): Router {
       res.status(201).json(view);
     },
   );
+
+  // DELETE /api/threads/:id  admins any time; the author only while nobody has answered.
+  // Removes the question's answers and every vote on them too.
+  router.delete('/:id', async (req, res) => {
+    const user = currentUser(req);
+    const actor = { id: user._id.toString(), role: user.role as Role };
+    const thread = await findVisibleThread(req.params.id, actor.role);
+    const authorId = thread.author?._id.toString() ?? '';
+    // Count afresh rather than trust the cached answerCount.
+    const answerIds = (await Answer.find({ thread: thread._id }, '_id').lean()).map((a) => a._id);
+
+    if (!canDeleteThread(actor, { authorId, answerCount: answerIds.length })) {
+      if (authorId === actor.id) {
+        throw new HttpError(
+          409,
+          'CONFLICT',
+          'This question has answers now, so only an admin can delete it',
+        );
+      }
+      throw new HttpError(403, 'FORBIDDEN', 'You can only delete your own posts');
+    }
+
+    await Vote.deleteMany({ targetId: { $in: [thread._id, ...answerIds] } });
+    await Answer.deleteMany({ thread: thread._id });
+    await Thread.deleteOne({ _id: thread._id });
+    res.status(204).end();
+  });
+
+  // DELETE /api/threads/:id/answers/:answerId  admins any time; the author any time.
+  router.delete('/:id/answers/:answerId', async (req, res) => {
+    const user = currentUser(req);
+    const actor = { id: user._id.toString(), role: user.role as Role };
+    const thread = await findVisibleThread(req.params.id, actor.role);
+    const { answerId } = req.params;
+    if (!isValidObjectId(answerId)) throw notFound('Answer');
+    const answer = await Answer.findOne({ _id: answerId, thread: thread._id }, 'author').lean();
+    if (!answer) throw notFound('Answer');
+
+    if (!canDeleteAnswer(actor, { authorId: answer.author.toString() })) {
+      throw new HttpError(403, 'FORBIDDEN', 'You can only delete your own posts');
+    }
+
+    await Vote.deleteMany({ targetId: answer._id });
+    await Answer.deleteOne({ _id: answer._id });
+    const answerCount = await Answer.countDocuments({ thread: thread._id });
+    await Thread.updateOne({ _id: thread._id }, { $set: { answerCount } });
+    res.status(204).end();
+  });
 
   return router;
 }
