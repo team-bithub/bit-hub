@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { Router, type RequestHandler } from 'express';
 import multer from 'multer';
 import { Types } from 'mongoose';
 import {
@@ -17,7 +17,7 @@ import { HttpError } from '../utils/HttpError.js';
 import { toMeUser, toPublicUser } from '../utils/serialize.js';
 
 /** Multer, in memory: one picture, checked again by signature before it is stored. */
-const uploadAvatar = multer({
+const avatarMulter = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: AVATAR.MAX_BYTES, files: 1, fields: 0 },
   fileFilter: (_req, file, cb) => {
@@ -26,6 +26,20 @@ const uploadAvatar = multer({
       cb(new HttpError(400, 'VALIDATION_ERROR', 'The picture must be a JPEG, PNG or WebP image'));
   },
 }).single(AVATAR.FIELD);
+
+/**
+ * Multer's own errors would reach the shared error handler, which words them for ID cards
+ * ("ID card image must be 4 MB or smaller"). Give profile pictures their own message.
+ */
+const uploadAvatar: RequestHandler = (req, res, next) =>
+  avatarMulter(req, res, (err?: unknown) => {
+    if (!(err instanceof multer.MulterError)) return next(err);
+    const message =
+      err.code === 'LIMIT_FILE_SIZE'
+        ? `The profile picture must be ${AVATAR.MAX_MB} MB or smaller`
+        : 'Upload one profile picture in the "avatar" field';
+    next(new HttpError(400, 'VALIDATION_ERROR', message));
+  });
 
 const notFound = () => new HttpError(404, 'NOT_FOUND', 'Member not found');
 
@@ -114,23 +128,25 @@ export function profileRouter({ config, avatars }: AppDeps): Router {
     const user = await User.findById(req.params.id);
     if (!user || user.status !== 'active') throw notFound();
 
-    const tags = { $in: visibleTags(viewer.role) };
-    const [questions, answers, recent, threadScore, answerScore] = await Promise.all([
+    // Everything here follows board visibility: questions, answers and votes on boards the
+    // viewer can't see are left out, so a profile can't reveal hidden activity.
+    const visible = visibleTags(viewer.role);
+    const tags = { $in: visible };
+    const [questions, recent, threadScore, answerStats] = await Promise.all([
       Thread.countDocuments({ author: user._id, tag: tags }),
-      Answer.countDocuments({ author: user._id }),
       Thread.find({ author: user._id, tag: tags }, 'title score answerCount createdAt')
         .sort({ createdAt: -1 })
         .limit(10)
         .lean(),
-      sumScore(Thread, user._id),
-      sumScore(Answer, user._id),
+      threadScoreOn(user._id, visible),
+      answerStatsOn(user._id, visible),
     ]);
     const body: ProfileView = {
       user: toPublicUser(user),
       joinedAt: user.createdAt.toISOString(),
       questions,
-      answers,
-      score: threadScore + answerScore,
+      answers: answerStats.count,
+      score: threadScore + answerStats.score,
       recent: recent.map((t) => ({
         id: t._id.toString(),
         title: t.title,
@@ -145,10 +161,29 @@ export function profileRouter({ config, avatars }: AppDeps): Router {
   return router;
 }
 
-async function sumScore(model: typeof Thread | typeof Answer, author: Types.ObjectId) {
-  const [row] = await (model as typeof Thread).aggregate<{ total: number }>([
-    { $match: { author } },
+/** Votes on the member's questions, on boards in `tags` only. */
+async function threadScoreOn(author: Types.ObjectId, tags: readonly string[]) {
+  const [row] = await Thread.aggregate<{ total: number }>([
+    { $match: { author, tag: { $in: tags } } },
     { $group: { _id: null, total: { $sum: '$score' } } },
   ]);
   return row?.total ?? 0;
+}
+
+/** How many answers the member wrote, and their votes, under questions on boards in `tags`. */
+async function answerStatsOn(author: Types.ObjectId, tags: readonly string[]) {
+  const [row] = await Answer.aggregate<{ count: number; score: number }>([
+    { $match: { author } },
+    {
+      $lookup: {
+        from: Thread.collection.collectionName,
+        localField: 'thread',
+        foreignField: '_id',
+        as: 'parent',
+      },
+    },
+    { $match: { 'parent.tag': { $in: tags } } },
+    { $group: { _id: null, count: { $sum: 1 }, score: { $sum: '$score' } } },
+  ]);
+  return { count: row?.count ?? 0, score: row?.score ?? 0 };
 }

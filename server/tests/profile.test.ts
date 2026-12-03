@@ -73,6 +73,54 @@ describe('profile', () => {
     await request(app).put('/api/me/avatar').set('Authorization', me.auth).expect(400);
   });
 
+  it('refuses an oversized picture with a profile-picture message, not the ID card one', async () => {
+    const me = await createUser('student');
+    const big = Buffer.concat([PNG, Buffer.alloc(2 * 1024 * 1024 + 1)]);
+    const res = await putAvatar(me.auth, big).expect(400);
+    expect(res.body.error.code).toBe('VALIDATION_ERROR');
+    expect(res.body.error.message).toMatch(/profile picture/i);
+    expect(res.body.error.message).not.toMatch(/ID card/i);
+  });
+
+  it('counts answers and votes only on boards the viewer can see', async () => {
+    const teacher = await createUser('teacher');
+    const colleague = await createUser('teacher');
+    const student = await createUser('student');
+    // A teachers-only question with the teacher's own answer, both upvoted by a colleague.
+    const t = await request(app)
+      .post('/api/threads')
+      .set('Authorization', teacher.auth)
+      .send({ title: 'Staff room question', body: 'Only for teachers.', tag: 'teachers' })
+      .expect(201);
+    const a = await request(app)
+      .post(`/api/threads/${t.body.id}/answers`)
+      .set('Authorization', teacher.auth)
+      .send({ body: 'An answer on the teachers board.' })
+      .expect(201);
+    for (const [targetType, targetId] of [
+      ['thread', t.body.id],
+      ['answer', a.body.id],
+    ]) {
+      await request(app)
+        .post('/api/votes')
+        .set('Authorization', colleague.auth)
+        .send({ targetType, targetId, value: 1 })
+        .expect(200);
+    }
+
+    const seenByStudent = await request(app)
+      .get(`/api/users/${teacher.user.id}`)
+      .set('Authorization', student.auth)
+      .expect(200);
+    expect(seenByStudent.body).toMatchObject({ questions: 0, answers: 0, score: 0, recent: [] });
+
+    const seenByTeacher = await request(app)
+      .get(`/api/users/${teacher.user.id}`)
+      .set('Authorization', colleague.auth)
+      .expect(200);
+    expect(seenByTeacher.body).toMatchObject({ questions: 1, answers: 1, score: 2 });
+  });
+
   it('shows a public profile with activity, and lets an admin remove a picture', async () => {
     const admin = await createUser('admin');
     const viewer = await createUser('student');
