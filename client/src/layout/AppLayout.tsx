@@ -4,6 +4,7 @@ import { useAuth } from '../auth/AuthContext';
 import { Avatar } from '../components/ui/Avatar';
 import { Button } from '../components/ui/Button';
 import { RoleBadge } from '../components/ui/RoleBadge';
+import { ThemeToggle } from '../components/ui/ThemeToggle';
 import { cx } from '../lib/cx';
 
 function Logo() {
@@ -33,7 +34,7 @@ export function AppLayout() {
 
   return (
     <div className="min-h-dvh">
-      <header className="sticky top-0 z-10 border-b border-ink-200 bg-white/90 backdrop-blur">
+      <header className="sticky top-0 z-10 border-b border-ink-200 bg-surface/90 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-2 px-3 sm:gap-4 sm:px-4">
           <Logo />
           <nav aria-label="Main" className="flex flex-1 items-center gap-1">
@@ -52,6 +53,7 @@ export function AppLayout() {
               </NavLink>
             )}
           </nav>
+          <ThemeToggle />
           {user && (
             <div className="flex items-center gap-2">
               <Link
@@ -89,7 +91,10 @@ export function AppLayout() {
 /** Centred card layout for the signed-out pages (login, register). */
 export function AuthLayout() {
   return (
-    <div className="flex min-h-dvh flex-col items-center justify-center px-4 py-10">
+    <div className="relative flex min-h-dvh flex-col items-center justify-center px-4 py-10">
+      <div className="absolute top-3 right-3">
+        <ThemeToggle />
+      </div>
       <div className="mb-6">
         <Logo />
       </div>

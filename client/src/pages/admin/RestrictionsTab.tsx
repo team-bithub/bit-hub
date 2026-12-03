@@ -75,7 +75,7 @@ function RestrictedRow({
           onChange={(e) =>
             setDays(Math.max(1, Math.min(MODERATION.MAX_EXTEND_DAYS, Number(e.target.value) || 1)))
           }
-          className="h-8 w-16 rounded-md bg-white px-2 text-sm tabular-nums ring-1 ring-ink-200"
+          className="h-8 w-16 rounded-md bg-surface px-2 text-sm tabular-nums ring-1 ring-ink-200"
         />
         <Button
           size="sm"

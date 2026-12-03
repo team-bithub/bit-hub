@@ -3,7 +3,10 @@ import { cx } from '../../lib/cx';
 
 export function Card({ className, ...rest }: HTMLAttributes<HTMLDivElement>) {
   return (
-    <div className={cx('rounded-xl bg-white shadow-sm ring-1 ring-ink-200', className)} {...rest} />
+    <div
+      className={cx('rounded-xl bg-surface shadow-sm ring-1 ring-ink-200', className)}
+      {...rest}
+    />
   );
 }
 

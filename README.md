@@ -50,6 +50,7 @@ College Q&A usually happens in crowded WhatsApp groups, where anyone can join, a
 - **Bookmarks.** Save any question with one click and find it later under _Saved_ on your profile (only you see it).
 - **Search as you type** across titles and questions (partial words count), and a board filter.
 - **Deleting.** Authors can delete their own answers at any time, and their own question while it has no answers. Admins can delete anything.
+- **Light and dark mode.** A sun/moon button in the top bar (and on the sign-in page) switches theme; the choice is remembered, and until you pick one the site follows your device.
 - **Works on phones.**
 
 ### Updates without reloading

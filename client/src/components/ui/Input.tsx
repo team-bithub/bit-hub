@@ -8,7 +8,7 @@ import {
 import { cx } from '../../lib/cx';
 
 const CONTROL =
-  'block w-full rounded-lg bg-white px-3 text-sm text-ink-900 ring-1 ring-ink-200 placeholder:text-ink-500 ' +
+  'block w-full rounded-lg bg-surface px-3 text-sm text-ink-900 ring-1 ring-ink-200 placeholder:text-ink-500 ' +
   'focus:ring-2 focus:ring-accent-600 focus:outline-none disabled:bg-ink-100';
 
 interface FieldProps {

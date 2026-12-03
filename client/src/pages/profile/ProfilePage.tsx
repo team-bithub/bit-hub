@@ -406,7 +406,7 @@ function Activity({ data, own }: { data: ProfileView; own: boolean }) {
   const tabClass = (on: boolean) =>
     cx(
       'rounded-lg px-3 py-1.5 text-sm font-medium',
-      on ? 'bg-ink-900 text-white' : 'text-ink-600 ring-1 ring-ink-200 hover:bg-ink-100',
+      on ? 'bg-accent-600 text-white' : 'text-ink-600 ring-1 ring-ink-200 hover:bg-ink-100',
     );
   const empty = (text: string) => (
     <Card className="p-6 text-center text-sm text-ink-500">{text}</Card>

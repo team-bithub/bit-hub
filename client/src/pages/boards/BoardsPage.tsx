@@ -319,7 +319,7 @@ export function BoardsPage() {
                 maxLength={100}
                 placeholder="Search questions"
                 onChange={(e) => setSearch(e.target.value)}
-                className="block h-9 w-full rounded-lg bg-white pr-3 pl-9 text-sm ring-1 ring-ink-200 placeholder:text-ink-500 focus:ring-2 focus:ring-accent-600 focus:outline-none"
+                className="block h-9 w-full rounded-lg bg-surface pr-3 pl-9 text-sm ring-1 ring-ink-200 placeholder:text-ink-500 focus:ring-2 focus:ring-accent-600 focus:outline-none"
               />
               <Search
                 className="pointer-events-none absolute top-2.5 left-3 size-4 text-ink-500"
