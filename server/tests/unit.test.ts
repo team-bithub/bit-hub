@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { registerSchema } from '@bithub/shared';
+import { phoneSchema, registerSchema } from '@bithub/shared';
 import { checkEmailRule } from '../src/services/emailRules.js';
 import { containsProfanity, findProfanity } from '../src/services/profanity.js';
 
@@ -75,6 +75,34 @@ describe('registerSchema', () => {
   it('rejects self-registering as admin and weak passwords', () => {
     expect(registerSchema.safeParse({ ...base, role: 'admin' }).success).toBe(false);
     expect(registerSchema.safeParse({ ...base, password: 'abcdefgh' }).success).toBe(false);
+  });
+});
+
+describe('phoneSchema', () => {
+  const msg = (v: string) => phoneSchema.safeParse(v).error?.issues.map((i) => i.message);
+
+  it('accepts a mobile number and the usual ways of writing it, storing 10 digits', () => {
+    for (const v of [
+      '9876543210',
+      '+91 98765 43210',
+      '+919876543210',
+      '91-98765-43210',
+      '09876543210',
+      ' 98765 43210 ',
+    ]) {
+      expect(phoneSchema.parse(v)).toBe('9876543210');
+    }
+  });
+
+  it('says a number must start with 6-9 rather than claiming it is not 10 digits', () => {
+    expect(msg('1234567890')).toEqual(['Indian mobile numbers start with 6, 7, 8 or 9']);
+    expect(msg('5876543210')).toEqual(['Indian mobile numbers start with 6, 7, 8 or 9']);
+  });
+
+  it('asks for 10 digits when the length or characters are wrong, with one message only', () => {
+    for (const v of ['98765', '98765432101', '98765abcde', '']) {
+      expect(msg(v)).toEqual(['Enter your 10-digit mobile number']);
+    }
   });
 });
 

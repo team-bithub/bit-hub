@@ -338,7 +338,7 @@ export function RegisterPage() {
             value={fields.phone}
             onChange={set('phone')}
             error={errors.phone}
-            hint="Only administrators see this."
+            hint="10 digits, starting with 6, 7, 8 or 9. Only administrators see this."
           />
           <Input
             label="Display name"

@@ -49,7 +49,7 @@ describe('RegisterPage', () => {
     await user.click(screen.getByRole('button', { name: 'Continue' }));
 
     expect(screen.getByText('USN must look like 1BI24ISXXX')).toBeInTheDocument();
-    expect(screen.getByText('Enter a 10-digit mobile number')).toBeInTheDocument();
+    expect(screen.getByText('Enter your 10-digit mobile number')).toBeInTheDocument();
     expect(screen.queryByText('College ID card')).not.toBeInTheDocument();
   });
 
@@ -91,6 +91,14 @@ describe('RegisterPage', () => {
     await user.click(screen.getByRole('button', { name: 'Continue' }));
     expect(screen.queryByText(/passwords don't match/)).toBeNull();
     expect(screen.getByLabelText('Confirm password')).toHaveValue('different');
+  });
+
+  it('explains that a mobile number must start with 6-9', async () => {
+    const user = renderPage();
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    await user.type(screen.getByLabelText('Mobile number'), '1234567890');
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(screen.getByText('Indian mobile numbers start with 6, 7, 8 or 9')).toBeInTheDocument();
   });
 
   it('fills a student e-mail in from the USN', async () => {
