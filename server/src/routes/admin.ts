@@ -20,6 +20,7 @@ import { Warning } from '../models/Warning.js';
 import { verifyJwt, requireRole, currentUser } from '../middleware/auth.js';
 import { validateBody } from '../middleware/validate.js';
 import { HttpError, notFound } from '../utils/HttpError.js';
+import { escapeRegex } from '../utils/regex.js';
 import { toAdminPii, toAdminSummary, toWarningItem } from '../utils/serialize.js';
 
 const listQuery = z.object({
@@ -30,8 +31,6 @@ const listQuery = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
 });
-
-const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 async function findUser(req: Request): Promise<UserDoc> {
   const id = req.params.id;

@@ -15,7 +15,6 @@ const threadSchema = new Schema(
 );
 
 threadSchema.index({ tag: 1, createdAt: -1 });
-threadSchema.index({ title: 'text', body: 'text' });
 
 export type ThreadFields = InferSchemaType<typeof threadSchema>;
 export const Thread = model('Thread', threadSchema);

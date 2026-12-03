@@ -27,6 +27,9 @@ import { REFRESH, useApi } from '../../lib/useApi';
 import { changesStanding, postErrorMessage, usePostingBlock } from '../../lib/posting';
 import { BoardTag, SponsorStrip } from './parts';
 
+/** How long typing must pause before the search runs. */
+const SEARCH_DELAY_MS = 300;
+
 const isTag = (v: string | null): v is AudienceTag =>
   v !== null && (AUDIENCE_TAGS as readonly string[]).includes(v);
 
@@ -177,8 +180,9 @@ export function BoardsPage() {
   const page = Math.max(1, Number(params.get('page')) || 1);
   const [search, setSearch] = useState(q);
   const [asking, setAsking] = useState(false);
-  // Keep the box in step with the URL when it changes from outside (Back/Forward, a link).
-  useEffect(() => setSearch(q), [q]);
+  // Keep the box in step with the URL when it changes from outside (Back/Forward, a link), but
+  // leave it alone when the URL just caught up with what is typed (e.g. a trailing space).
+  useEffect(() => setSearch((s) => (s.trim() === q ? s : q)), [q]);
 
   const canPostOn = postableTags(role);
   const blocked = usePostingBlock(user);
@@ -196,15 +200,27 @@ export function BoardsPage() {
   const pages = data ? Math.max(1, Math.ceil(data.total / data.limit)) : 1;
 
   /** Updates the URL, so filters survive a refresh and work with Back. */
-  function update(next: { tag?: AudienceTag; q?: string; page?: number }) {
+  function update(
+    next: { tag?: AudienceTag; q?: string; page?: number },
+    { replace = false }: { replace?: boolean } = {},
+  ) {
     const p = new URLSearchParams();
     const t = 'tag' in next ? next.tag : tag;
     const query = 'q' in next ? next.q : q;
     if (t) p.set('tag', t);
     if (query) p.set('q', query);
     if (next.page && next.page > 1) p.set('page', String(next.page));
-    setParams(p);
+    setParams(p, { replace });
   }
+
+  // Search as the user types, once they pause. Replacing the URL rather than adding to history
+  // keeps Back from stepping through every letter.
+  useEffect(() => {
+    const next = search.trim();
+    if (next === q) return;
+    const timer = window.setTimeout(() => update({ q: next }, { replace: true }), SEARCH_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [search, q, tag]);
 
   const tabClass = (on: boolean) =>
     cx(

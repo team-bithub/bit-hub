@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Link, MemoryRouter, Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -201,6 +201,40 @@ describe('BoardsPage URL handling', () => {
     expect(box).toHaveValue('hostel');
     await userEvent.setup().click(screen.getByRole('link', { name: 'exam search' }));
     expect(box).toHaveValue('exam');
+  });
+
+  it('searches while typing, once the user pauses, without pressing Enter', async () => {
+    mockGet(me('student'), { '/threads': page, '/sponsor': { sponsor: null } });
+    renderAt('/boards');
+    const box = await screen.findByRole('searchbox', { name: 'Search questions' });
+    const searches = () =>
+      get.mock.calls
+        .filter(([url]) => url === '/threads')
+        .map(([, cfg]) => (cfg as { params: { q?: string } }).params.q);
+
+    await userEvent.setup().type(box, 'hos');
+    // Nothing per letter: one search for the whole word after the pause.
+    await waitFor(() => expect(searches()).toContain('hos'));
+    expect(searches()).not.toContain('h');
+    expect(searches()).not.toContain('ho');
+    expect(box).toHaveValue('hos');
+  });
+
+  it('keeps a trailing space while typing the next word', async () => {
+    mockGet(me('student'), { '/threads': page, '/sponsor': { sponsor: null } });
+    renderAt('/boards');
+    const box = await screen.findByRole('searchbox', { name: 'Search questions' });
+    const user = userEvent.setup();
+    await user.type(box, 'hostel ');
+    await waitFor(() =>
+      expect(get).toHaveBeenCalledWith(
+        '/threads',
+        expect.objectContaining({ params: expect.objectContaining({ q: 'hostel' }) }),
+      ),
+    );
+    expect(box).toHaveValue('hostel ');
+    await user.type(box, 'form');
+    expect(box).toHaveValue('hostel form');
   });
 });
 

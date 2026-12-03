@@ -35,6 +35,7 @@ import {
   visibleTags,
 } from '../services/audience.js';
 import { HttpError, notFound } from '../utils/HttpError.js';
+import { escapeRegex } from '../utils/regex.js';
 
 // Only these author fields are ever loaded for posts, so PII cannot reach a response.
 const AUTHOR_FIELDS = 'displayName role';
@@ -141,7 +142,15 @@ export function threadsRouter({ config }: AppDeps): Router {
     }
 
     const filter: Record<string, unknown> = { tag: tag ?? { $in: visibleTags(role) } };
-    if (q) filter.$text = { $search: q };
+    if (q) {
+      // Every word typed must appear in the title or the details, in any case and even as part
+      // of a longer word, so results narrow down while the user is still typing ("hos" → hostel).
+      const words = q.split(/\s+/).filter(Boolean).slice(0, 8);
+      filter.$and = words.map((w) => {
+        const re = new RegExp(escapeRegex(w), 'i');
+        return { $or: [{ title: re }, { body: re }] };
+      });
+    }
 
     const limit = CONTENT_LIMITS.PAGE_SIZE;
     const [rows, total] = await Promise.all([

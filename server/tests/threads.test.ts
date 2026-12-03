@@ -5,7 +5,7 @@ import { createUser, makeApp, useTestDb } from './helpers.js';
 
 useTestDb();
 beforeAll(async () => {
-  await Thread.syncIndexes(); // text index for ?q= search
+  await Thread.syncIndexes();
 });
 
 const app = makeApp();
@@ -121,6 +121,28 @@ describe('threads', () => {
     await post(student.auth, '/api/threads', question).expect(201);
     const res = await get(student.auth, '/api/threads?q=DAA').expect(200);
     expect(res.body.total).toBe(1);
+  });
+
+  it('matches partial words while typing: every word, any case, in title or details', async () => {
+    const student = await createUser('student');
+    await post(student.auth, '/api/threads', {
+      title: 'How do I apply for the hostel?',
+      body: 'Where is the form and what is the deadline?',
+    }).expect(201);
+    await post(student.auth, '/api/threads', {
+      title: 'Library hours during exams',
+      body: 'Is it open on Saturdays?',
+    }).expect(201);
+    const count = async (q: string) =>
+      (await get(student.auth, `/api/threads?q=${encodeURIComponent(q)}`).expect(200)).body.total;
+
+    expect(await count('hos')).toBe(1); // part of "hostel"
+    expect(await count('HOSTEL')).toBe(1);
+    expect(await count('dead')).toBe(1); // in the details only
+    expect(await count('hostel form')).toBe(1); // both words, one in each field
+    expect(await count('hostel saturdays')).toBe(0); // not both in one question
+    expect(await count('  ')).toBe(2); // blank means no filter
+    expect(await count('c++ (')).toBe(0); // regex characters are literal, not an error
   });
 
   it('blocks a profane thread or answer without saving it, then times the user out', async () => {
