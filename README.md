@@ -196,4 +196,4 @@ Every endpoint, error code and convention is in **[docs/API.md](docs/API.md)**. 
 
 ## Team
 
-Built by **Arnav M** ([AlgoWanderer](https://github.com/AlgoWanderer)) and **Atul Krishna R** ([KrishAtul](https://github.com/KrishAtul)) at Bangalore Institute of Technology, as our mini project.
+Built by **Arnav M** ([AlgoWanderer](https://github.com/AlgoWanderer)), **Atul Krishna R** ([KrishAtul](https://github.com/KrishAtul)), **Aryan Kumar** and **Shri Hari V** at Bangalore Institute of Technology, as our mini project.
