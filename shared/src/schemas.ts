@@ -32,7 +32,7 @@ export const registerSchema = z
       .optional()
       .transform((v) => (v === '' ? undefined : v))
       .refine((v) => v === undefined || USN_REGEX.test(v), {
-        message: 'USN must look like 1BI24IS027',
+        message: 'USN must look like 1BI24ISXXX',
       }),
     phone: z.string().trim().regex(PHONE_REGEX, { message: 'Enter a 10-digit mobile number' }),
     email: z.string().trim().toLowerCase().pipe(z.email()),
