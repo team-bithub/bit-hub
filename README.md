@@ -38,8 +38,7 @@ College Q&A usually happens in crowded WhatsApp groups, where anyone can join, a
 
 ### Boards, answers and votes
 
-| | |
-| ------------------------------------------------------------------------------------------------------------------------- | -----------------------------------------------------------------------<p align="center">
+<p align="center">
 <img src="docs/images/03-thread.png" alt="A question with two answers, from an alumnus and a teacher, sorted by votes" width="600" />
 &nbsp;
 <img src="docs/images/05-mobile.png" alt="The Boards page on a phone" width="190" />
