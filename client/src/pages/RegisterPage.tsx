@@ -299,7 +299,7 @@ export function RegisterPage() {
           {role !== 'teacher' && (
             <Input
               label={role === 'alumni' ? 'USN (from when you studied)' : 'USN'}
-              placeholder="1BI24IS027"
+              placeholder="1BI24ISXXX"
               autoCapitalize="characters"
               value={fields.usn}
               onChange={set('usn')}

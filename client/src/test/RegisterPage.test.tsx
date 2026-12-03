@@ -48,7 +48,7 @@ describe('RegisterPage', () => {
     await user.type(screen.getByLabelText('Mobile number'), '123');
     await user.click(screen.getByRole('button', { name: 'Continue' }));
 
-    expect(screen.getByText('USN must look like 1BI24IS027')).toBeInTheDocument();
+    expect(screen.getByText('USN must look like 1BI24ISXXX')).toBeInTheDocument();
     expect(screen.getByText('Enter a 10-digit mobile number')).toBeInTheDocument();
     expect(screen.queryByText('College ID card')).not.toBeInTheDocument();
   });

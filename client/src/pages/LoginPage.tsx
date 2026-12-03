@@ -22,7 +22,9 @@ function loginProblem(err: unknown): { tone: 'error' | 'info'; title: string; bo
       return {
         tone: 'error',
         title: 'Your registration was not approved',
-        body: `${reason ? `Reason: ${reason}. ` : ''}You can register again with a clearer ID card photo.`,
+        body: reason
+          ? `Reason: ${reason.replace(/\.$/, '')}. Fix this and sign up again; your earlier sign-up is replaced.`
+          : 'Check your details and ID card photo, then sign up again; your earlier sign-up is replaced.',
       };
     }
   }

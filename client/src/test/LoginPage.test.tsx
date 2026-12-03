@@ -69,7 +69,18 @@ describe('LoginPage', () => {
     await signIn();
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('not approved');
-    expect(alert).toHaveTextContent('Reason: ID card unreadable');
+    expect(alert).toHaveTextContent('Reason: ID card unreadable. Fix this and sign up again');
+    expect(alert).not.toHaveTextContent('clearer ID card photo');
+  });
+
+  it('still explains what to do when no reason was given', async () => {
+    post.mockImplementation(async () => {
+      throw new ApiRequestError(403, 'ACCOUNT_REJECTED', 'Rejected', { reason: null });
+    });
+    await signIn();
+    const alert = await screen.findByRole('alert');
+    expect(alert).not.toHaveTextContent('Reason:');
+    expect(alert).toHaveTextContent('Check your details and ID card photo, then sign up again');
   });
 
   it('shows the server message for wrong credentials', async () => {

@@ -44,6 +44,14 @@ function PiiDetails({ userId }: { userId: string }) {
   );
 }
 
+/** One click fills the reason box; the admin can still edit it. */
+const COMMON_REASONS = [
+  "The USN doesn't match the ID card",
+  "The name doesn't match the ID card",
+  'The ID card photo is unreadable',
+  "This isn't a BIT ID card",
+] as const;
+
 function PendingRow({
   user,
   onDone,
@@ -141,9 +149,26 @@ function PendingRow({
               </div>
             ) : (
               <div className="space-y-3 rounded-lg bg-red-50 p-3 ring-1 ring-red-200">
+                <div className="flex flex-wrap gap-2" role="group" aria-label="Common reasons">
+                  {COMMON_REASONS.map((r) => (
+                    <button
+                      key={r}
+                      type="button"
+                      aria-pressed={reason === r}
+                      onClick={() => setReason(r)}
+                      className={
+                        reason === r
+                          ? 'rounded-full bg-red-600 px-3 py-1 text-xs font-medium text-white'
+                          : 'rounded-full bg-white px-3 py-1 text-xs font-medium text-ink-700 ring-1 ring-red-200 hover:bg-red-100'
+                      }
+                    >
+                      {r}
+                    </button>
+                  ))}
+                </div>
                 <Input
-                  label="Reason (shown to the applicant)"
-                  placeholder="e.g. ID card photo is unreadable"
+                  label="Reason (shown to the applicant when they try to sign in)"
+                  placeholder="Pick one above or write your own"
                   maxLength={300}
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}

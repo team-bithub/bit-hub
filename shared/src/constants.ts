@@ -41,7 +41,7 @@ export const ID_CARD = {
 
 export const DEFAULT_STUDENT_EMAIL_DOMAIN = 'bit-bangalore.edu.in';
 
-/** BIT USN, e.g. 1BI24IS027. */
+/** BIT USN, e.g. 1BI24ISXXX. */
 export const USN_REGEX = /^1BI\d{2}[A-Z]{2}\d{3}$/;
 /** Indian mobile number, 10 digits. */
 export const PHONE_REGEX = /^[6-9]\d{9}$/;

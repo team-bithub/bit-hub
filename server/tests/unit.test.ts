@@ -115,7 +115,7 @@ describe('profanity filter', () => {
     const innocent =
       'Class assignment: assess the cocktail party problem, pass the dickens essay, ' +
       'assassin creed, Shitake mushrooms, as a therapist, Mississippi, Niger and Nigeria, ' +
-      'the boli at the auction, a cockpit, scrapped, 1BI24IS027';
+      'the boli at the auction, a cockpit, scrapped, 1BI24ISXXX';
     expect(findProfanity(innocent)).toEqual([]);
   });
 });
