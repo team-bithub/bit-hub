@@ -34,6 +34,8 @@ export interface AdminUserSummary extends PublicUser {
   restrictedUntil: string | null;
   timeoutUntil: string | null;
   hasIdCard: boolean;
+  /** Set while banned. */
+  banReason: string | null;
   createdAt: string;
 }
 
@@ -83,6 +85,7 @@ export type ApiErrorCode =
   | 'CONFLICT'
   | 'ACCOUNT_PENDING'
   | 'ACCOUNT_REJECTED'
+  | 'ACCOUNT_BANNED'
   | 'INVALID_CREDENTIALS'
   | 'EMAIL_RULE'
   | 'ID_CARD_INVALID'

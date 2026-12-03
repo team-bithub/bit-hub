@@ -127,6 +127,11 @@ export function authRouter({ config, aiChecker, idCards }: AppDeps): Router {
     if (user.status === 'pending') {
       throw new HttpError(403, 'ACCOUNT_PENDING', 'Your account is waiting for admin approval');
     }
+    if (user.status === 'banned') {
+      throw new HttpError(403, 'ACCOUNT_BANNED', 'This account has been banned', {
+        reason: user.banReason ?? null,
+      });
+    }
     if (user.status === 'rejected') {
       throw new HttpError(403, 'ACCOUNT_REJECTED', 'Your registration was rejected', {
         reason: user.rejectionReason ?? null,

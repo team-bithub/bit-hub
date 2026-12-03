@@ -3,6 +3,7 @@ import { isValidObjectId, type QueryFilter, type Types } from 'mongoose';
 import { z } from 'zod';
 import {
   approveSchema,
+  banSchema,
   rejectSchema,
   restrictionSchema,
   setRoleSchema,
@@ -14,6 +15,7 @@ import {
 } from '@bithub/shared';
 import type { AppDeps } from '../app.js';
 import { User, type UserDoc, type UserFields } from '../models/User.js';
+import { EventRegistration } from '../models/EventRegistration.js';
 import { Warning } from '../models/Warning.js';
 import { verifyJwt, requireRole, currentUser } from '../middleware/auth.js';
 import { validateBody } from '../middleware/validate.js';
@@ -45,6 +47,13 @@ function assertNotSelf(req: Request, target: UserDoc) {
   }
 }
 
+/** Another admin must be made a non-admin first, so one admin can't lock out the rest by accident. */
+function assertNotAdmin(target: UserDoc) {
+  if (target.role === 'admin') {
+    throw new HttpError(409, 'CONFLICT', 'Change their role from admin first');
+  }
+}
+
 /** Admin routes for Part A: Users / Approvals / Restrictions tabs. Part B adds its own under /admin. */
 export function adminUsersRouter({ config, idCards }: AppDeps): Router {
   const router = Router();
@@ -56,7 +65,11 @@ export function adminUsersRouter({ config, idCards }: AppDeps): Router {
     const filter: QueryFilter<UserFields> = {};
     if (q.status) filter.status = q.status;
     if (q.role) filter.role = q.role;
-    if (q.restricted === 'true') filter.restrictedUntil = { $gt: new Date() };
+    // Restricted (1 day or more) or in the short timeout: both can be lifted early.
+    if (q.restricted === 'true') {
+      const now = new Date();
+      filter.$or = [{ restrictedUntil: { $gt: now } }, { timeoutUntil: { $gt: now } }];
+    }
     if (q.q) filter.displayNameLower = { $regex: `^${escapeRegex(q.q.toLowerCase())}` };
 
     // The approval queue is oldest-first; everything else newest-first.
@@ -148,6 +161,48 @@ export function adminUsersRouter({ config, idCards }: AppDeps): Router {
     }
     await user.save();
     res.json({ user: toAdminSummary(user) });
+  });
+
+  // Ban: the member can't sign in (and is signed out at once, since every request reloads the
+  // account). Their posts stay. Reversible with /unban.
+  router.post('/users/:id/ban', validateBody(banSchema), async (req, res) => {
+    const user = await findUser(req);
+    assertNotSelf(req, user);
+    assertNotAdmin(user);
+    if (user.status !== 'active') {
+      throw new HttpError(
+        409,
+        'CONFLICT',
+        `Only active accounts can be banned; this one is ${user.status}`,
+      );
+    }
+    user.status = 'banned';
+    user.banReason = (req.body as { reason?: string }).reason || null;
+    await user.save();
+    res.json({ user: toAdminSummary(user) });
+  });
+
+  router.post('/users/:id/unban', async (req, res) => {
+    const user = await findUser(req);
+    if (user.status !== 'banned') {
+      throw new HttpError(409, 'CONFLICT', 'This account is not banned');
+    }
+    user.status = 'active';
+    user.banReason = null;
+    await user.save();
+    res.json({ user: toAdminSummary(user) });
+  });
+
+  // Remove: deletes the account, its ID card photo and its event sign-ups. Questions, answers and
+  // votes stay, and posts show "Deleted user". Frees the e-mail, USN and display name.
+  router.delete('/users/:id', async (req, res) => {
+    const user = await findUser(req);
+    assertNotSelf(req, user);
+    assertNotAdmin(user);
+    if (user.idCardRef) await idCards.remove(user.idCardRef);
+    await EventRegistration.deleteMany({ user: user._id });
+    await user.deleteOne();
+    res.status(204).end();
   });
 
   // Blocked-post log for the Restrictions tab; optionally for one user.

@@ -26,7 +26,8 @@ function Byline({ author, createdAt }: Pick<AnswerView, 'author' | 'createdAt'>)
   return (
     <div className="flex flex-wrap items-center gap-2 text-xs text-ink-500">
       <span className="font-medium text-ink-700">{author.displayName}</span>
-      <RoleBadge role={author.role} />
+      {/* A removed account has no id; it has no role to show either. */}
+      {author.id && <RoleBadge role={author.role} />}
       <time dateTime={createdAt} title={formatDateTime(createdAt)}>
         {formatRelative(createdAt)}
       </time>

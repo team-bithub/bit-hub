@@ -149,7 +149,7 @@ function ThreadRow({ thread }: { thread: ThreadSummary }) {
           <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-ink-500">
             <BoardTag tag={thread.tag} />
             <span className="font-medium text-ink-700">{thread.author.displayName}</span>
-            <RoleBadge role={thread.author.role} />
+            {thread.author.id && <RoleBadge role={thread.author.role} />}
             <span>{formatRelative(thread.createdAt)}</span>
           </div>
         </div>

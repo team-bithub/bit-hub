@@ -27,6 +27,14 @@ function loginProblem(err: unknown): { tone: 'error' | 'info'; title: string; bo
           : 'Check your details and ID card photo, then sign up again; your earlier sign-up is replaced.',
       };
     }
+    if (err.code === 'ACCOUNT_BANNED') {
+      const reason = (err.details as { reason?: string | null } | undefined)?.reason;
+      return {
+        tone: 'error',
+        title: 'This account has been banned',
+        body: `${reason ? `Reason: ${reason.replace(/\.$/, '')}. ` : ''}Contact an administrator if you think this is a mistake.`,
+      };
+    }
   }
   return { tone: 'error', title: errorMessage(err) };
 }

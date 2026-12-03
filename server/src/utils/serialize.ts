@@ -34,6 +34,7 @@ export function toAdminSummary(u: UserFields): AdminUserSummary {
     aiScore: u.aiScore ?? null,
     strikes: u.strikes ?? 0,
     hasIdCard: Boolean(u.idCardRef),
+    banReason: u.banReason ?? null,
     createdAt: u.createdAt.toISOString(),
   };
 }
