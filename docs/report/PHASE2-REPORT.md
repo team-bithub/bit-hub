@@ -161,7 +161,7 @@ An event is _upcoming_ before its start date, _open_ between start and end, and 
 
 ### 3.6 REST API
 
-The full table is in the repository README (_Part A API_ and _Part B API_), and a Postman collection with every endpoint is in `docs/postman/`. Summary:
+The full table is in `docs/API.md` (_Part A API_ and _Part B API_), and a Postman collection with every endpoint is in `docs/postman/`. Summary:
 
 | Area           | Endpoints                                                                                                                                                                  |
 | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
