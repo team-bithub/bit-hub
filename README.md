@@ -65,7 +65,7 @@ Open pages check for changes in the background: a question every 10 seconds, lis
 
 <img src="docs/images/04-events.png" alt="The Events page with open, upcoming and past events" width="860" />
 
-Events have a registration window and are grouped into _open_, _coming up_ and _past_. Members register or cancel with one click, and admins watch live statistics: registrations by role, per day and the latest sign-ups.
+Events have a registration window and are grouped into _open_, _coming up_ and _past_. Members register or cancel with one click; the attendee list takes their name and college e-mail from their account, so there's no form to fill. Up to two events can be marked _sponsored_: they carry a “Sponsored by …” badge and are listed first. Admins watch live statistics (registrations by role, per day and the latest sign-ups), see the attendee list with a CSV download, and can register or unregister anyone at any time, even after registration has closed.
 
 ### Admin dashboard
 
@@ -76,7 +76,7 @@ Events have a registration window and are grouped into _open_, _coming up_ and _
 | **Approvals**    | Compare each ID card with the details, see the AI score, approve (optionally as another role) or reject with a reason.                                                 |
 | **Users**        | Search members, change roles, **unfreeze**, **ban** (signed out at once, can be undone) or **remove** an account for good (their posts stay, shown as "Deleted user"). |
 | **Restrictions** | Members in a timeout or restriction, and the log of blocked posts.                                                                                                     |
-| **Events**       | Create and delete events, with live registration statistics.                                                                                                           |
+| **Events**       | Create and delete events, mark up to two as sponsored, manage attendees (CSV, add/remove any time), live registration statistics.                                      |
 | **Sponsor**      | The sponsored strip at the top of the boards, with a preview.                                                                                                          |
 
 <details>
@@ -182,7 +182,7 @@ bit-hub/
 | `client/src/pages/admin/UsersTab.tsx`, `RestrictionsTab.tsx` | Member search with inline role changes; restricted members (lift/extend) and the blocked-post log                                           |
 | `client/src/pages/boards/`                                   | `/boards` (list, board filter, search, ask form) and `/boards/:id` (answers, voting); `parts.tsx` has `VoteControl` and the sponsored strip |
 | `client/src/pages/events/EventsPage.tsx`                     | `/events`: open / coming up / past, one-click register and cancel                                                                           |
-| `client/src/pages/admin/EventsTab.tsx`, `SponsorTab.tsx`     | Create and delete events with live registration stats; edit the sponsored strip with a preview                                              |
+| `client/src/pages/admin/EventsTab.tsx`, `SponsorTab.tsx`     | Create and delete events with live registration stats, attendees (`eventParts.tsx`) and sponsors; edit the sponsored strip with a preview   |
 | `client/src/lib/posting.ts`                                  | `usePostingBlock()` and error messages for timeouts, restrictions and blocked posts                                                         |
 | `client/src/test/`                                           | Vitest + Testing Library (`npm run test -w client`)                                                                                         |
 

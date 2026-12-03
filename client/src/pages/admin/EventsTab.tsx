@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { BarChart3, Plus, RefreshCw, Trash2, X } from 'lucide-react';
+import { BarChart3, Megaphone, Plus, RefreshCw, Trash2, Users, X } from 'lucide-react';
 import {
   createEventSchema,
   EVENT_LIMITS,
@@ -18,6 +18,7 @@ import { api, ApiRequestError, errorMessage } from '../../lib/api';
 import { formatDate, formatDateTime, formatRelative } from '../../lib/format';
 import { REFRESH, useApi } from '../../lib/useApi';
 import { EventStatusBadge } from '../events/EventsPage';
+import { AttendeesPanel, SponsorBadge, SponsorEditor } from './eventParts';
 
 const HOUR = 3_600_000;
 
@@ -38,6 +39,7 @@ function CreateEventForm({ onCreated, onCancel }: { onCreated: () => void; onCan
   const [endDate, setEndDate] = useState(() =>
     toLocalInput(new Date(Math.ceil(Date.now() / HOUR) * HOUR + 7 * 24 * HOUR)),
   );
+  const [sponsorName, setSponsorName] = useState('');
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -51,6 +53,7 @@ function CreateEventForm({ onCreated, onCancel }: { onCreated: () => void; onCan
       description,
       startDate: startDate ? new Date(startDate) : '',
       endDate: endDate ? new Date(endDate) : '',
+      sponsorName,
     });
     if (!parsed.success) {
       const errs: Record<string, string> = {};
@@ -125,6 +128,15 @@ function CreateEventForm({ onCreated, onCancel }: { onCreated: () => void; onCan
             error={fieldErrors.endDate}
           />
         </div>
+        <Input
+          label="Sponsored by (optional)"
+          placeholder="e.g. IEEE BIT"
+          value={sponsorName}
+          maxLength={EVENT_LIMITS.SPONSOR_NAME_MAX}
+          onChange={(e) => setSponsorName(e.target.value)}
+          error={fieldErrors.sponsorName}
+          hint="Sponsored events are listed first with a badge. At most two at a time."
+        />
         {error && <Alert tone="error" title={error} />}
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onCancel}>
@@ -231,8 +243,18 @@ function StatsPanel({ eventId, onTotal }: { eventId: string; onTotal: (n: number
   );
 }
 
-function EventRow({ event, onDeleted }: { event: EventView; onDeleted: (title: string) => void }) {
+function EventRow({
+  event,
+  onDeleted,
+  onChanged,
+}: {
+  event: EventView;
+  onDeleted: (title: string) => void;
+  onChanged: (message: string) => void;
+}) {
   const [showStats, setShowStats] = useState(false);
+  const [showAttendees, setShowAttendees] = useState(false);
+  const [editingSponsor, setEditingSponsor] = useState(false);
   const [count, setCount] = useState(event.registrationCount);
   useEffect(() => setCount(event.registrationCount), [event.registrationCount]);
   const [confirming, setConfirming] = useState(false);
@@ -258,12 +280,33 @@ function EventRow({ event, onDeleted }: { event: EventView; onDeleted: (title: s
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="font-medium">{event.title}</h3>
             <EventStatusBadge status={event.status} />
+            {event.sponsorName && <SponsorBadge name={event.sponsorName} />}
           </div>
           <p className="mt-1 text-xs text-ink-500">
             {formatDateTime(event.startDate)} – {formatDateTime(event.endDate)} · {count} registered
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="secondary"
+            size="sm"
+            aria-expanded={showAttendees}
+            icon={<Users className="size-4" aria-hidden />}
+            onClick={() => setShowAttendees((s) => !s)}
+          >
+            {showAttendees ? 'Hide attendees' : 'Attendees'}
+          </Button>
+          {(event.status !== 'closed' || event.sponsorName) && (
+            <Button
+              variant="secondary"
+              size="sm"
+              aria-expanded={editingSponsor}
+              icon={<Megaphone className="size-4" aria-hidden />}
+              onClick={() => setEditingSponsor((s) => !s)}
+            >
+              Sponsor
+            </Button>
+          )}
           <Button
             variant="secondary"
             size="sm"
@@ -296,6 +339,17 @@ function EventRow({ event, onDeleted }: { event: EventView; onDeleted: (title: s
         </div>
       </div>
       {error && <Alert tone="error" title={error} />}
+      {editingSponsor && (
+        <SponsorEditor
+          event={event}
+          onCancel={() => setEditingSponsor(false)}
+          onSaved={(msg) => {
+            setEditingSponsor(false);
+            onChanged(msg);
+          }}
+        />
+      )}
+      {showAttendees && <AttendeesPanel event={event} onCount={setCount} />}
       {showStats && <StatsPanel eventId={event.id} onTotal={setCount} />}
     </li>
   );
@@ -349,7 +403,7 @@ export function EventsTab() {
     <section className="space-y-4">
       <SectionHeader
         title="Events"
-        description="Members can register while an event's registration window is open."
+        description="Members can register while an event's registration window is open. Admins can register or unregister anyone at any time from Attendees."
         actions={
           !creating && (
             <Button
@@ -390,6 +444,10 @@ export function EventsTab() {
                 event={e}
                 onDeleted={(title) => {
                   setNotice(`Deleted “${title}”.`);
+                  refresh();
+                }}
+                onChanged={(msg) => {
+                  setNotice(msg);
                   refresh();
                 }}
               />

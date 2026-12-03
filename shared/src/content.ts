@@ -89,7 +89,19 @@ export const EVENT_LIMITS = {
   TITLE_MAX: 150,
   DESCRIPTION_MIN: 10,
   DESCRIPTION_MAX: 5000,
+  SPONSOR_NAME_MAX: 80,
 } as const;
+
+/** At most this many events that haven't closed yet can be sponsored at once. */
+export const SPONSORED_EVENTS_MAX = 2;
+
+/** Who sponsors an event; blank or null means not sponsored. */
+const sponsorNameField = z
+  .string()
+  .trim()
+  .max(EVENT_LIMITS.SPONSOR_NAME_MAX)
+  .nullish()
+  .transform((v) => v || null);
 
 /** POST /api/events (admin). Dates are ISO strings; endDate must be after startDate. */
 export const createEventSchema = z
@@ -102,12 +114,20 @@ export const createEventSchema = z
       .max(EVENT_LIMITS.DESCRIPTION_MAX),
     startDate: z.coerce.date(),
     endDate: z.coerce.date(),
+    sponsorName: sponsorNameField,
   })
   .refine((e) => e.endDate > e.startDate, {
     message: 'endDate must be after startDate',
     path: ['endDate'],
   });
 export type CreateEventInput = z.infer<typeof createEventSchema>;
+
+/** PUT /api/admin/events/:id/sponsor. null removes the sponsor. */
+export const eventSponsorSchema = z.object({ sponsorName: sponsorNameField });
+export type EventSponsorInput = z.infer<typeof eventSponsorSchema>;
+
+/** POST /api/admin/events/:id/attendees: an admin registers a member, whatever the window. */
+export const addAttendeeSchema = z.object({ userId: z.string().regex(/^[0-9a-f]{24}$/i) });
 
 /** upcoming: registration not open yet; open: register now; closed: registration over. */
 export type EventStatus = 'upcoming' | 'open' | 'closed';
@@ -136,6 +156,18 @@ export interface EventView {
   registrationCount: number;
   /** Whether the signed-in user is registered. */
   registered: boolean;
+  /** Set on a sponsored event; sponsored events are listed first. */
+  sponsorName: string | null;
+}
+
+/** GET /api/admin/events/:id/attendees: who registered, with their account name and e-mail. */
+export interface EventAttendee {
+  user: PublicUser;
+  realName: string;
+  email: string;
+  registeredAt: string;
+  /** An admin registered them, rather than the member themselves. */
+  addedByAdmin: boolean;
 }
 
 /** Page sizes for GET /api/events: open and upcoming events per page, and past events per page. */
