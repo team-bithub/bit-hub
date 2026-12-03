@@ -159,7 +159,7 @@ function PendingRow({
                       className={
                         reason === r
                           ? 'rounded-full bg-red-600 px-3 py-1 text-xs font-medium text-white'
-                          : 'rounded-full bg-white px-3 py-1 text-xs font-medium text-ink-700 ring-1 ring-red-200 hover:bg-red-100'
+                          : 'rounded-full bg-surface px-3 py-1 text-xs font-medium text-ink-700 ring-1 ring-red-200 hover:bg-red-100'
                       }
                     >
                       {r}

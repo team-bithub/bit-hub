@@ -117,7 +117,7 @@ function AddAttendee({
       </div>
       {error && <Alert tone="error" title={error} />}
       {query && results.data && (
-        <ul className="divide-y divide-ink-100 rounded-lg bg-white ring-1 ring-ink-200">
+        <ul className="divide-y divide-ink-100 rounded-lg bg-surface ring-1 ring-ink-200">
           {results.data.length === 0 && (
             <li className="px-3 py-2 text-sm text-ink-500">No active member matches “{query}”.</li>
           )}
@@ -217,7 +217,7 @@ export function AttendeesPanel({
       {data.length === 0 ? (
         <p className="text-sm text-ink-500">No one is registered yet.</p>
       ) : (
-        <div className="overflow-x-auto rounded-lg bg-white ring-1 ring-ink-200">
+        <div className="overflow-x-auto rounded-lg bg-surface ring-1 ring-ink-200">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-ink-200 text-xs text-ink-500 uppercase">
               <tr>

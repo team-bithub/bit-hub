@@ -1,5 +1,8 @@
 @import 'tailwindcss';
 
+/* Dark mode follows a .dark class on <html> (set by the theme toggle), not only the OS setting. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 /*
  * BIT HUB design tokens: BIT HUB green rgb(52, 123, 35) on white. Ink (stone) for text and
  * borders, one accent (green) for actions and highlights.
@@ -15,19 +18,92 @@
   --color-ink-500: #78716c;
   --color-ink-600: #57534e;
   --color-ink-700: #44403c;
+  --color-ink-800: #292524;
   --color-ink-900: #1c1917;
+
+  /* Cards, inputs and the top bar; the page itself is ink-50 in dark mode. */
+  --color-surface: #ffffff;
 
   /* Brand green: accent-600 is rgb(52, 123, 35). White text on it has 5.2:1 contrast (WCAG AA). */
   --color-accent-50: #f0f7ed;
   --color-accent-100: #dcefd5;
+  --color-accent-200: #bfe0b2;
   --color-accent-500: #3f9129;
   --color-accent-600: #347b23;
   --color-accent-700: #2b661d;
 }
 
+/*
+ * Dark mode: the same class names, darker values. Ink flips (light text on dark surfaces), tints
+ * become deep tones and text shades become light, so every page follows without its own
+ * dark: classes. Solid fills (accent-600, red-600) keep white text, so they stay as they are.
+ */
+.dark {
+  color-scheme: dark;
+  --color-surface: #1c1a18;
+  --color-ink-50: #141210;
+  --color-ink-100: #2a2724;
+  --color-ink-200: #3b3734;
+  --color-ink-300: #57534e;
+  --color-ink-500: #a8a29e;
+  --color-ink-600: #c4beb9;
+  --color-ink-700: #d6d3d1;
+  --color-ink-800: #e7e5e4;
+  --color-ink-900: #f5f5f4;
+
+  --color-accent-50: #1b2a15;
+  --color-accent-100: #243a1c;
+  --color-accent-200: #2f4d25;
+  --color-accent-700: #8fd27a;
+
+  --color-red-50: oklch(25.8% 0.092 26.042);
+  --color-red-100: oklch(39.6% 0.141 25.723);
+  --color-red-200: oklch(44.4% 0.177 26.899);
+  --color-red-700: oklch(80.8% 0.114 19.571);
+  --color-red-800: oklch(88.5% 0.062 18.334);
+  --color-orange-50: oklch(26.6% 0.079 36.259);
+  --color-orange-100: oklch(40.8% 0.123 38.172);
+  --color-orange-200: oklch(47% 0.157 37.304);
+  --color-orange-700: oklch(83.7% 0.128 66.29);
+  --color-orange-800: oklch(90.1% 0.076 70.697);
+  --color-amber-50: oklch(27.9% 0.077 45.635);
+  --color-amber-100: oklch(41.4% 0.112 45.904);
+  --color-amber-200: oklch(47.3% 0.137 46.201);
+  --color-amber-700: oklch(87.9% 0.169 91.605);
+  --color-amber-800: oklch(92.4% 0.12 95.746);
+  --color-emerald-50: oklch(26.2% 0.051 172.552);
+  --color-emerald-100: oklch(37.8% 0.077 168.94);
+  --color-emerald-200: oklch(43.2% 0.095 166.913);
+  --color-emerald-700: oklch(84.5% 0.143 164.978);
+  --color-emerald-800: oklch(90.5% 0.093 164.15);
+  --color-sky-50: oklch(29.3% 0.066 243.157);
+  --color-sky-100: oklch(39.1% 0.09 240.876);
+  --color-sky-200: oklch(44.3% 0.11 240.79);
+  --color-sky-700: oklch(82.8% 0.111 230.318);
+  --color-sky-800: oklch(90.1% 0.058 230.902);
+  --color-violet-50: oklch(28.3% 0.141 291.089);
+  --color-violet-100: oklch(38% 0.189 293.745);
+  --color-violet-200: oklch(43.2% 0.232 292.759);
+  --color-violet-700: oklch(81.1% 0.111 293.571);
+  --color-violet-800: oklch(89.4% 0.057 293.283);
+  --color-rose-50: oklch(27.1% 0.105 12.094);
+  --color-rose-100: oklch(41% 0.159 10.272);
+  --color-rose-200: oklch(45.5% 0.188 13.697);
+  --color-rose-700: oklch(81% 0.117 11.638);
+  --color-rose-800: oklch(89.2% 0.058 10.001);
+  --color-teal-50: oklch(27.7% 0.046 192.524);
+  --color-teal-100: oklch(38.6% 0.063 188.416);
+  --color-teal-200: oklch(43.7% 0.078 188.216);
+  --color-teal-700: oklch(85.5% 0.138 181.071);
+  --color-teal-800: oklch(91% 0.096 180.426);
+}
+
 @layer base {
   html {
-    @apply bg-white text-ink-900 antialiased;
+    @apply bg-surface text-ink-900 antialiased;
+  }
+  html.dark {
+    @apply bg-ink-50;
   }
   /* Visible keyboard focus everywhere, never on mouse click. */
   :focus-visible {

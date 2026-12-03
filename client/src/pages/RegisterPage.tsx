@@ -67,10 +67,10 @@ function StepIndicator({ current }: { current: Step }) {
             aria-current={i === index ? 'step' : undefined}
             className={cx(
               'flex size-6 shrink-0 items-center justify-center rounded-full',
-              i < index && 'bg-accent-700 text-white',
+              i < index && 'bg-accent-700 text-white dark:bg-accent-600',
               // Current step: green ring and number on white (6.95:1), so it stands apart
               // from the filled "done" steps and stays readable.
-              i === index && 'bg-white text-accent-700 ring-2 ring-accent-600',
+              i === index && 'bg-surface text-accent-700 ring-2 ring-accent-600',
               i > index && 'bg-ink-100 text-ink-500',
             )}
           >
@@ -302,7 +302,7 @@ export function RegisterPage() {
                   onChange={() => setRole(r)}
                   className="sr-only"
                 />
-                <span className="flex size-9 items-center justify-center rounded-full bg-white ring-1 ring-ink-200">
+                <span className="flex size-9 items-center justify-center rounded-full bg-surface ring-1 ring-ink-200">
                   <Icon className="size-4" aria-hidden />
                 </span>
                 <span>

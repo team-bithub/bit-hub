@@ -30,7 +30,7 @@ export function TopContributors() {
       onClick={() => setPeriod(p)}
       className={cx(
         'rounded-md px-2 py-1 text-xs font-medium',
-        period === p ? 'bg-ink-900 text-white' : 'text-ink-600 hover:bg-ink-100',
+        period === p ? 'bg-accent-600 text-white' : 'text-ink-600 hover:bg-ink-100',
       )}
     >
       {label}
@@ -73,7 +73,8 @@ export function TopContributors() {
                   {c.user.displayName}
                 </span>
                 <span className="text-right text-xs text-ink-500">
-                  <span className="font-semibold text-ink-800 tabular-nums">{c.votes}</span> votes
+                  <span className="font-semibold text-ink-800 tabular-nums">{c.votes}</span>{' '}
+                  {c.votes === 1 ? 'vote' : 'votes'}
                   {c.accepted > 0 && (
                     <span className="ml-1.5 inline-flex items-center gap-0.5 text-accent-700">
                       <CircleCheck className="size-3" aria-hidden />

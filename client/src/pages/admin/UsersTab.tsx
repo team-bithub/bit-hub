@@ -59,7 +59,7 @@ function RoleSelect({
         disabled={isMe || saving || user.status !== 'active'}
         title={isMe ? 'You cannot change your own role' : undefined}
         onChange={(e) => void change(e.target.value as Role)}
-        className="h-8 rounded-md bg-white px-2 text-sm ring-1 ring-ink-200 disabled:bg-ink-100 disabled:text-ink-500"
+        className="h-8 rounded-md bg-surface px-2 text-sm ring-1 ring-ink-200 disabled:bg-ink-100 disabled:text-ink-500"
       >
         {ROLES.map((r) => (
           <option key={r} value={r}>
