@@ -10,6 +10,8 @@ const threadSchema = new Schema(
     // Cached totals, kept in step by the vote and answer routes.
     score: { type: Number, default: 0 },
     answerCount: { type: Number, default: 0 },
+    /** The answer the asker marked as solving the question. */
+    acceptedAnswer: { type: Schema.Types.ObjectId, ref: 'Answer', default: null },
   },
   { timestamps: true },
 );

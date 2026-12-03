@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from 'react';
-import { ArrowLeft, Trash2 } from 'lucide-react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { ArrowLeft, CircleCheck, Trash2 } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router';
 import {
   CONTENT_LIMITS,
@@ -18,6 +18,7 @@ import { Avatar } from '../../components/ui/Avatar';
 import { RoleBadge } from '../../components/ui/RoleBadge';
 import { PageSpinner } from '../../components/ui/Spinner';
 import { api, ApiRequestError, errorMessage } from '../../lib/api';
+import { cx } from '../../lib/cx';
 import { formatDateTime, formatRelative } from '../../lib/format';
 import { REFRESH, useApi } from '../../lib/useApi';
 import { changesStanding, postErrorMessage, usePostingBlock } from '../../lib/posting';
@@ -167,6 +168,66 @@ function AnswerForm({
 }
 
 /** /boards/:id. Keyed by id, so moving to another thread starts with fresh state. */
+/** The asker's tick on an answer; everyone else just sees the "Accepted" label. */
+function AcceptControl({
+  threadId,
+  answer,
+  accepted,
+  isAsker,
+  onChange,
+}: {
+  threadId: string;
+  answer: AnswerView;
+  accepted: boolean;
+  isAsker: boolean;
+  onChange: (acceptedId: string | null) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const label = (
+    <span className="inline-flex items-center gap-1 text-sm font-medium text-accent-700">
+      <CircleCheck className="size-4" aria-hidden />
+      Accepted answer
+    </span>
+  );
+  if (!isAsker) return accepted ? label : null;
+
+  async function toggle() {
+    setBusy(true);
+    setError(null);
+    const next = accepted ? null : answer.id;
+    try {
+      await api.put(`/threads/${threadId}/accepted`, { answerId: next });
+      onChange(next);
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {accepted && label}
+      <Button
+        size="sm"
+        variant={accepted ? 'ghost' : 'secondary'}
+        loading={busy}
+        icon={accepted ? undefined : <CircleCheck className="size-4" aria-hidden />}
+        aria-label={
+          accepted
+            ? `Unaccept answer by ${answer.author.displayName}`
+            : `Accept answer by ${answer.author.displayName}`
+        }
+        onClick={() => void toggle()}
+      >
+        {accepted ? 'Undo' : 'Accept'}
+      </Button>
+      {error && <span className="text-xs text-red-700">{error}</span>}
+    </div>
+  );
+}
+
 export function ThreadPage() {
   const { id = '' } = useParams();
   return <Thread key={id} id={id} />;
@@ -186,6 +247,10 @@ function Thread({ id }: { id: string }) {
     [id],
     { refreshMs: REFRESH.thread },
   );
+  // The asker's latest choice, shown until the next load confirms it.
+  const [acceptedNow, setAcceptedNow] = useState<string | null>();
+  const serverAccepted = data?.thread.acceptedAnswerId;
+  useEffect(() => setAcceptedNow(undefined), [serverAccepted]);
 
   const onVoteError = (err: unknown) => {
     setVoteError(postErrorMessage(err));
@@ -220,10 +285,15 @@ function Thread({ id }: { id: string }) {
 
   const { thread } = data;
   // Answers posted on this visit go at the end, where the user is looking, until the next load.
+  const accepted = acceptedNow !== undefined ? acceptedNow : thread.acceptedAnswerId;
   const answers = [
     ...data.answers,
     ...posted.filter((p) => !data.answers.some((a) => a.id === p.id)),
-  ].filter((a) => !removed.includes(a.id));
+  ]
+    .filter((a) => !removed.includes(a.id))
+    // The accepted answer first; the rest keep the server's order.
+    .sort((a, b) => Number(b.id === accepted) - Number(a.id === accepted));
+  const isAsker = !!user && thread.author.id === user.id;
   const actor = user ? { id: user.id, role: user.role } : null;
   const mayDeleteThread =
     !!actor && canDeleteThread(actor, { authorId: thread.author.id, answerCount: answers.length });
@@ -275,7 +345,13 @@ function Thread({ id }: { id: string }) {
           <p className="text-sm text-ink-500">No answers yet. Know the answer? Help out below.</p>
         )}
         {answers.map((a) => (
-          <Card key={a.id} className="flex gap-4 p-4">
+          <Card
+            key={a.id}
+            className={cx(
+              'flex gap-4 p-4',
+              a.id === accepted && 'bg-accent-50/50 ring-2 ring-accent-200',
+            )}
+          >
             <VoteControl
               targetType="answer"
               targetId={a.id}
@@ -300,6 +376,13 @@ function Thread({ id }: { id: string }) {
                 )}
               </div>
               <PostBody text={a.body} />
+              <AcceptControl
+                threadId={thread.id}
+                answer={a}
+                accepted={a.id === accepted}
+                isAsker={isAsker}
+                onChange={setAcceptedNow}
+              />
             </div>
           </Card>
         ))}

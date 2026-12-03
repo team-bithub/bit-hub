@@ -41,6 +41,13 @@ import { avatarVersion } from '../utils/serialize.js';
 // Only these author fields are ever loaded for posts, so PII cannot reach a response.
 const AUTHOR_FIELDS = 'displayName role avatarRef avatarUpdatedAt';
 
+const acceptSchema = z.object({
+  answerId: z
+    .string()
+    .regex(/^[0-9a-f]{24}$/i)
+    .nullable(),
+});
+
 const listQuery = z.object({
   tag: z.enum(AUDIENCE_TAGS).optional(),
   q: z.string().trim().max(100).optional(),
@@ -64,6 +71,7 @@ interface ThreadRow {
   answerCount: number;
   author: PopulatedAuthor;
   createdAt: Date;
+  acceptedAnswer?: Types.ObjectId | null;
 }
 
 interface AnswerRow {
@@ -89,6 +97,7 @@ function toSummary(t: ThreadRow): ThreadSummary {
     answerCount: t.answerCount,
     author: author(t.author),
     createdAt: t.createdAt.toISOString(),
+    solved: Boolean(t.acceptedAnswer),
   };
 }
 
@@ -197,6 +206,7 @@ export function threadsRouter({ config }: AppDeps): Router {
         }),
         body: thread.body,
         myVote: 0,
+        acceptedAnswerId: null,
       };
       res.status(201).json(detail);
     },
@@ -211,12 +221,19 @@ export function threadsRouter({ config }: AppDeps): Router {
       .populate('author', AUTHOR_FIELDS)
       .lean<AnswerRow[]>();
 
+    // The accepted answer goes first; the rest stay best first.
+    const accepted = thread.acceptedAnswer?.toString() ?? null;
+    answers.sort(
+      (a, b) => Number(b._id.toString() === accepted) - Number(a._id.toString() === accepted),
+    );
+
     const votes = await myVotes(user._id, [thread._id, ...answers.map((a) => a._id)]);
     const body: ThreadWithAnswers = {
       thread: {
         ...toSummary(thread),
         body: thread.body,
         myVote: votes.get(thread._id.toString()) ?? 0,
+        acceptedAnswerId: accepted,
       },
       answers: answers.map((a) => toAnswerView(a, votes.get(a._id.toString()) ?? 0)),
     };
@@ -295,8 +312,25 @@ export function threadsRouter({ config }: AppDeps): Router {
     await Vote.deleteMany({ targetId: answer._id });
     await Answer.deleteOne({ _id: answer._id });
     const answerCount = await Answer.countDocuments({ thread: thread._id });
-    await Thread.updateOne({ _id: thread._id }, { $set: { answerCount } });
+    const unaccept = thread.acceptedAnswer?.equals(answer._id) ? { acceptedAnswer: null } : {};
+    await Thread.updateOne({ _id: thread._id }, { $set: { answerCount, ...unaccept } });
     res.status(204).end();
+  });
+
+  // PUT /api/threads/:id/accepted  { answerId | null }  only the asker marks (or clears) the answer
+  // that solved their question; choosing another answer moves the mark.
+  router.put('/:id/accepted', validateBody(acceptSchema), async (req, res) => {
+    const user = currentUser(req);
+    const thread = await findVisibleThread(req.params.id, user.role as Role);
+    if (!thread.author || !thread.author._id.equals(user._id)) {
+      throw new HttpError(403, 'FORBIDDEN', 'Only the person who asked can accept an answer');
+    }
+    const { answerId } = req.body as z.infer<typeof acceptSchema>;
+    if (answerId && !(await Answer.exists({ _id: answerId, thread: thread._id }))) {
+      throw notFound('Answer');
+    }
+    await Thread.updateOne({ _id: thread._id }, { $set: { acceptedAnswer: answerId } });
+    res.json({ acceptedAnswerId: answerId });
   });
 
   return router;
