@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="client/public/favicon.svg" alt="" width="88" />
+<img src="docs/images/logo.png" alt="BIT HUB logo" width="88" />
 
 # BIT HUB
 
@@ -38,9 +38,12 @@ College Q&A usually happens in crowded WhatsApp groups, where anyone can join, a
 
 ### Boards, answers and votes
 
-|                                                                                                                           |                                                                                      |
-| ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| <img src="docs/images/03-thread.png" alt="A question with two answers, from an alumnus and a teacher, sorted by votes" /> | <img src="docs/images/05-mobile.png" alt="The Boards page on a phone" width="260" /> |
+| | |
+| ------------------------------------------------------------------------------------------------------------------------- | -----------------------------------------------------------------------<p align="center">
+<img src="docs/images/03-thread.png" alt="A question with two answers, from an alumnus and a teacher, sorted by votes" width="600" />
+&nbsp;
+<img src="docs/images/05-mobile.png" alt="The Boards page on a phone" width="190" />
+</p>
 
 - **Three boards:** _Everyone_, _Students_ and _Teachers_. Students and alumni read the Students board (alumni can answer there to help juniors with placements); teachers have their own.
 - **Anonymous voting.** One up or down vote per member per post, which can be changed. Only totals are shown, and you can't vote on your own posts.
