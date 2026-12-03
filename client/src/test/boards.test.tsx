@@ -46,6 +46,7 @@ const detail: ThreadWithAnswers = {
     body: 'Where is the form and what is the deadline?',
     myVote: 0,
     acceptedAnswerId: null,
+    bookmarked: false,
   },
   answers: [
     {

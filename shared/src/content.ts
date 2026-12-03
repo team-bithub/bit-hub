@@ -68,6 +68,8 @@ export interface ThreadDetail extends ThreadSummary {
   myVote: VoteValue | 0;
   /** The answer the asker accepted, or null. It is listed first. */
   acceptedAnswerId: string | null;
+  /** The signed-in user saved this question. */
+  bookmarked: boolean;
 }
 
 export interface AnswerView {

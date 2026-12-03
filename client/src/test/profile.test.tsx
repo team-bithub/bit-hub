@@ -232,6 +232,56 @@ describe('profile details', () => {
   });
 });
 
+describe('saved questions', () => {
+  it('lists your saved questions on your own profile only', async () => {
+    get.mockReset();
+    get.mockImplementation(async (url: string) => {
+      if (url === '/auth/me') return { data: { user: me } };
+      if (url === '/users/u1') return { data: profileOf(me) };
+      if (url === '/threads/bookmarks') {
+        return {
+          data: {
+            items: [
+              {
+                id: 't5',
+                title: 'Best way to prepare for GATE?',
+                tag: 'all',
+                score: 6,
+                answerCount: 3,
+                author: { id: 'u7', displayName: 'prof_rao', role: 'teacher' },
+                createdAt: new Date().toISOString(),
+                solved: true,
+              },
+            ],
+          },
+        };
+      }
+      throw new ApiRequestError(404, 'NOT_FOUND', 'Member not found');
+    });
+    tokenStore.set('jwt');
+    render(
+      <AuthProvider>
+        <MemoryRouter initialEntries={['/profile']}>
+          <Routes>
+            <Route path="/profile" element={<ProfilePage />} />
+          </Routes>
+        </MemoryRouter>
+      </AuthProvider>,
+    );
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Saved' }));
+    const link = await screen.findByRole('link', { name: /Best way to prepare for GATE\?/ });
+    expect(link).toHaveAttribute('href', '/boards/t5');
+    expect(link).toHaveTextContent('Solved');
+  });
+
+  it("has no Saved tab on someone else's profile", async () => {
+    renderAt('/u/u2', me, { id: 'u2', displayName: 'riya_s', role: 'student', avatar: null });
+    await screen.findByRole('heading', { name: 'riya_s' }, { timeout: 3000 });
+    expect(screen.queryByRole('button', { name: 'Saved' })).toBeNull();
+  });
+});
+
 describe('Avatar', () => {
   it('shows the picture when there is one, initials otherwise', () => {
     expect(avatarSrc({ id: 'u2', avatar: 'v9' })).toBe('/api/users/u2/avatar?v=v9');

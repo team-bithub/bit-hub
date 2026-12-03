@@ -47,6 +47,7 @@ College Q&A usually happens in crowded WhatsApp groups, where anyone can join, a
 - **Three boards:** _Everyone_, _Students_ and _Teachers_. Students and alumni read the Students board (alumni can answer there to help juniors with placements); teachers have their own.
 - **Anonymous voting.** One up or down vote per member per post, which can be changed. Only totals are shown, and you can't vote on your own posts.
 - **Accepted answers.** Whoever asked can mark the answer that solved it: it's pinned to the top with a tick, and the question shows _Solved_ on the board.
+- **Bookmarks.** Save any question with one click and find it later under _Saved_ on your profile (only you see it).
 - **Search as you type** across titles and questions (partial words count), and a board filter.
 - **Deleting.** Authors can delete their own answers at any time, and their own question while it has no answers. Admins can delete anything.
 - **Works on phones.**

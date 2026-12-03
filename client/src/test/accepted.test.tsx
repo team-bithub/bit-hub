@@ -48,6 +48,7 @@ function thread(acceptedAnswerId: string | null = null): ThreadWithAnswers {
       createdAt: now,
       solved: acceptedAnswerId !== null,
       acceptedAnswerId,
+      bookmarked: false,
       body: 'Which topics come first?',
       myVote: 0,
     },
@@ -106,5 +107,23 @@ describe('accepted answer', () => {
     const card = screen.getByText('Answer from rahul').closest('div') as HTMLElement;
     expect(within(card.parentElement as HTMLElement).getByText('Accepted answer')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Accept answer/ })).toBeNull();
+  });
+});
+
+describe('bookmarks', () => {
+  it('saves and unsaves a question', async () => {
+    const user = renderAs(me('someone'), thread());
+    const save = await screen.findByRole('button', { name: 'Save' });
+    expect(save).toHaveAttribute('aria-pressed', 'false');
+    put.mockResolvedValue({ data: { bookmarked: true } });
+    await user.click(save);
+    expect(put).toHaveBeenCalledWith(`/threads/${ID}/bookmark`);
+    const saved = await screen.findByRole('button', { name: 'Saved' });
+    expect(saved).toHaveAttribute('aria-pressed', 'true');
+
+    vi.mocked(api.delete).mockResolvedValue({ data: { bookmarked: false } });
+    await user.click(saved);
+    expect(api.delete).toHaveBeenCalledWith(`/threads/${ID}/bookmark`);
+    expect(await screen.findByRole('button', { name: 'Save' })).toBeInTheDocument();
   });
 });

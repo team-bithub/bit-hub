@@ -17,6 +17,7 @@ import type { AppDeps } from '../app.js';
 import { User, type UserDoc, type UserFields } from '../models/User.js';
 import { EventRegistration } from '../models/EventRegistration.js';
 import { Warning } from '../models/Warning.js';
+import { Bookmark } from '../models/Bookmark.js';
 import { verifyJwt, requireRole, currentUser } from '../middleware/auth.js';
 import { validateBody } from '../middleware/validate.js';
 import { HttpError, notFound } from '../utils/HttpError.js';
@@ -211,6 +212,7 @@ export function adminUsersRouter({ config, idCards, avatars }: AppDeps): Router 
     if (user.idCardRef) await idCards.remove(user.idCardRef);
     if (user.avatarRef) await avatars.remove(user.avatarRef);
     await EventRegistration.deleteMany({ user: user._id });
+    await Bookmark.deleteMany({ user: user._id });
     await user.deleteOne();
     res.status(204).end();
   });
